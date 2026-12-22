@@ -1335,6 +1335,129 @@ namespace Server
             }
 
             // ---------- 出生点可落性诊断：出生区点数 / bbox / 被 NPC 12 格覆盖比例 ----------
+            if (mode == "spawnapply")
+            {
+                string planPath = Environment.GetEnvironmentVariable("ZIRCON_PLAN");
+                bool dryRun = Environment.GetEnvironmentVariable("ZIRCON_DRYRUN") == "1";
+                if (string.IsNullOrWhiteSpace(planPath) || !File.Exists(planPath))
+                    throw new Exception("缺少刷新计划文件（环境变量 ZIRCON_PLAN）");
+
+                var mapsApply = session.GetCollection<MapInfo>().Binding;
+                var monstersApply = session.GetCollection<MonsterInfo>().Binding;
+                var respCol = session.GetCollection<RespawnInfo>();
+
+                int RegionScore(MapRegion r)
+                {
+                    if (r == null) return 0;
+                    int n = r.PointRegion == null ? 0 : r.PointRegion.Length;
+                    if (n > 0) return n;
+                    if (r.BitRegion == null) return 0;
+                    int c = 0;
+                    foreach (bool b in r.BitRegion) if (b) c++;
+                    return c / 1000;
+                }
+
+                bool showRegions = Environment.GetEnvironmentVariable("ZIRCON_SHOWREGIONS") == "1";
+
+                string[] badKeys = { "door", "landing", "入口", "传送", "落点", "安全区", "safe", "gomap", "回城", "出生" };
+                string[] goodKeys = { "刷怪", "whole map", "monster", "spawn", "荒野", "field" };
+
+                MapRegion PickRegion(MapInfo m, string hint, Func<MapRegion, int> score)
+                {
+                    var all = m.Regions.Where(x => x != null && score(x) > 0).ToList();
+                    if (all.Count == 0) return null;
+
+                    if (!string.IsNullOrEmpty(hint))
+                    {
+                        MapRegion hit = all.Where(x => (x.Description ?? "").IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0)
+                                           .OrderByDescending(score).FirstOrDefault();
+                        if (hit != null) return hit;
+                        Console.WriteLine("[PLAN] 区域关键字未命中，自动挑选: " + hint);
+                    }
+
+                    var clean = all.Where(x => !badKeys.Any(k => (x.Description ?? "").ToLower().Contains(k))).ToList();
+                    if (clean.Count == 0) clean = all;
+
+                    var good = clean.Where(x => goodKeys.Any(k => (x.Description ?? "").ToLower().Contains(k))).ToList();
+                    return (good.Count > 0 ? good : clean).OrderByDescending(score).First();
+                }
+
+                int made = 0, skipped = 0;
+                foreach (string raw in File.ReadAllLines(planPath))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#")) continue;
+                    string[] parts = line.Split(new[] { ',', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 3) { Console.WriteLine("[PLAN] 格式错误: " + line); skipped++; continue; }
+
+                    int monIdx, count;
+                    if (!int.TryParse(parts[0].Trim(), out monIdx) || !int.TryParse(parts[2].Trim(), out count))
+                    { Console.WriteLine("[PLAN] 数字解析失败: " + line); skipped++; continue; }
+                    string mapKey = parts[1].Trim().Trim('"');
+
+                    int mapIdx;
+                    MapInfo map = int.TryParse(mapKey, out mapIdx)
+                        ? mapsApply.FirstOrDefault(x => x.Index == mapIdx)
+                        : mapsApply.FirstOrDefault(x => x.Description != null && x.Description.Trim() == mapKey);
+                    if (map == null)
+                    {
+                        Console.WriteLine("[PLAN] 跳过（无此地图）: " + mapKey + "  [库内地图数=" + mapsApply.Count + "]");
+                        skipped++; continue;
+                    }
+                    MonsterInfo mi = monstersApply.FirstOrDefault(x => x.Index == monIdx);
+                    if (mi == null) { Console.WriteLine("[PLAN] 跳过（无此怪物）: idx=" + monIdx); skipped++; continue; }
+
+                    if (respCol.Binding.Any(x => x.Monster == mi && x.Region != null && x.Region.Map == map))
+                    { Console.WriteLine("[PLAN] 已存在，跳过: " + mi.MonsterName + " @ " + map.Description); skipped++; continue; }
+
+                    var refRow = respCol.Binding.FirstOrDefault(x => x.Region != null && x.Region.Map == map && x.Delay > 0);
+                    int delay = refRow != null ? refRow.Delay : 10;
+                    if (parts.Length >= 4)
+                    {
+                        int d;
+                        if (int.TryParse(parts[3].Trim(), out d) && d > 0) delay = d;
+                    }
+                    string regionHint = parts.Length >= 5 ? parts[4].Trim().Trim('"') : "";
+
+                    if (showRegions)
+                    {
+                        Console.WriteLine("[PLAN] ---- " + map.Description + " 的区域 ----");
+                        foreach (MapRegion rr in map.Regions.Where(x => x != null).OrderByDescending(RegionScore))
+                            Console.WriteLine(string.Format("         score={0,-6} \"{1}\"", RegionScore(rr), rr.Description));
+                    }
+
+                    MapRegion region = PickRegion(map, regionHint, RegionScore);
+                    if (region == null) { Console.WriteLine("[PLAN] 跳过（地图无可用区域）: " + map.Description); skipped++; continue; }
+
+                    Console.WriteLine(string.Format("[PLAN] {0} {1}(idx={2},lv{3}) @ {4}(idx={5}) 区域=\"{6}\" 量={7} 间隔={8}分{9}",
+                        dryRun ? "预览" : "创建", mi.MonsterName, mi.Index, mi.Level, map.Description, map.Index,
+                        region.Description, count, delay, mi.Drops == null ? "" : ",drops=" + mi.Drops.Count));
+
+                    if (dryRun) continue;
+
+                    RespawnInfo ri = respCol.CreateNewObject();
+                    ri.Monster = mi;
+                    ri.Region = region;
+                    ri.Count = count;
+                    ri.Delay = delay;
+                    ri.EventSpawn = false;
+                    ri.Announce = false;
+                    ri.EasterEventChance = 0;
+                    made++;
+                }
+
+                if (!dryRun && made > 0)
+                {
+                    session.Save(true);
+                    Console.WriteLine("[PLAN] 已保存 System.db，新建 " + made + " 条，跳过 " + skipped + " 条");
+                }
+                else
+                {
+                    Console.WriteLine("[PLAN] 预览结束：待建 " + made + " 条（预览模式下不计数），跳过 " + skipped + " 条，未写库");
+                }
+                return;
+            }
+
             if (mode == "spawncheck")
             {
                 Config.MapPath = Path.Combine(root, "Map") + Path.DirectorySeparatorChar;
@@ -1392,6 +1515,79 @@ namespace Server
                         }
                         Console.WriteLine($"     >>> 出生点被 NPC 12 格覆盖: {blocked}/{pts.Count} ({(double)blocked * 100 / pts.Count:F1}%)");
                     }
+                }
+                return;
+            }
+
+            // ---------- 刷新审计：哪些怪一张地图都没有刷新 ----------
+            if (mode == "spawnaudit")
+            {
+                var allMonsters = session.GetCollection<MonsterInfo>().Binding;
+                var allRespawns = session.GetCollection<RespawnInfo>().Binding;
+
+                Console.WriteLine($"[SA] monsters={allMonsters.Count} respawns={allRespawns.Count}");
+
+                var map = new Dictionary<int, List<RespawnInfo>>();
+                foreach (RespawnInfo r in allRespawns)
+                {
+                    int key = r.Monster == null ? -1 : r.Monster.Index;
+                    if (!map.TryGetValue(key, out var lst)) { lst = new List<RespawnInfo>(); map[key] = lst; }
+                    lst.Add(r);
+                }
+                if (map.TryGetValue(-1, out var orphan))
+                    Console.WriteLine($"[SA][WARN] 指向空怪物的刷新条目={orphan.Count}");
+
+                int hasSpawn = 0, noSpawn = 0;
+                foreach (MonsterInfo m in allMonsters.OrderBy(x => x.Level).ThenBy(x => x.MonsterName))
+                {
+                    map.TryGetValue(m.Index, out var list);
+                    int normal = list == null ? 0 : list.Count(x => !x.EventSpawn);
+                    int evt = list == null ? 0 : list.Count(x => x.EventSpawn);
+                    string maps = list == null ? "" : string.Join(";", list
+                        .Where(x => x.Region != null && x.Region.Map != null)
+                        .GroupBy(x => x.Region.Map.Description)
+                        .Select(g => $"{g.Key}x{g.Sum(y => y.Count)}"));
+
+                    if (normal == 0)
+                    {
+                        noSpawn++;
+                        Console.WriteLine($"[ZERO] idx={m.Index} name=\"{m.MonsterName}\" lvl={m.Level} boss={(m.IsBoss ? 1 : 0)} ai={m.AI} flag={m.Flag} tame={(m.CanTame ? 1 : 0)} evt={evt} drops={(m.Drops == null ? 0 : m.Drops.Count)} quest={(m.QuestDetails == null ? 0 : m.QuestDetails.Count)}");
+                    }
+                    else
+                    {
+                        hasSpawn++;
+                        Console.WriteLine($"[HAVE] name=\"{m.MonsterName}\" lvl={m.Level} boss={(m.IsBoss ? 1 : 0)} normal={normal} evt={evt} maps={maps}");
+                    }
+                }
+                Console.WriteLine($"[SA] 有刷新={hasSpawn} 无刷新={noSpawn}");
+                return;
+            }
+
+            // ---------- 地图刷怪总览：每张地图现有刷新条目与怪物等级分布 ----------
+            if (mode == "spawnmap")
+            {
+                var allMonsters2 = session.GetCollection<MonsterInfo>().Binding;
+                var allRespawns2 = session.GetCollection<RespawnInfo>().Binding;
+                var map3 = new Dictionary<int, List<RespawnInfo>>();
+                foreach (RespawnInfo r in allRespawns2)
+                {
+                    if (r.Monster == null) continue;
+                    if (!map3.TryGetValue(r.Monster.Index, out var lst)) { lst = new List<RespawnInfo>(); map3[r.Monster.Index] = lst; }
+                    lst.Add(r);
+                }
+
+                Console.WriteLine($"[SM] maps={session.GetCollection<MapInfo>().Binding.Count} respawns={allRespawns2.Count}");
+
+                foreach (MapInfo mi in session.GetCollection<MapInfo>().Binding.OrderBy(x => x.Index))
+                {
+                    int regionCount = mi.Regions == null ? 0 : mi.Regions.Count;
+                    var rs = allRespawns2.Where(x => x.Region != null && x.Region.Map != null && x.Region.Map.Index == mi.Index).ToList();
+                    int total = rs.Sum(x => x.Count);
+                    string detail = string.Join(";", rs.GroupBy(x => x.Monster)
+                        .Where(g => g.Key != null)
+                        .OrderBy(g => g.Key.Level)
+                        .Select(g => $"{g.Key.MonsterName}(lv{g.Key.Level})x{g.Sum(y => y.Count)}"));
+                    Console.WriteLine($"[MAP] idx={mi.Index} name=\"{mi.Description}\" file={mi.FileName} minLv={mi.MinimumLevel} regions={regionCount} entries={rs.Count} total={total} mons={detail}");
                 }
                 return;
             }
