@@ -78,6 +78,7 @@ git push origin v3.0.0.170
 ## 文档
 
 - [GM 命令使用指南](docs/GM命令使用指南.md) —— 按 `Server/Models/PlayerObject.cs` 逐条核对整理，含权限分级、聊天前缀、本服自研命令（`@武器等级`、`@状态`/`@清状态`、`@批量屏蔽掉落`）与常用组合示例
+- [DumpTool 数据库审计工具](docs/DumpTool数据库审计工具.md) —— 离线读写 `System.db` 的审计/修补工具，含刷怪覆盖审计 `spawnaudit`、逐图明细 `spawnmap`、批量补刷新 `spawnapply`
 
 ## 许可
 
