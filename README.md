@@ -56,6 +56,10 @@ docker build -f docker/Dockerfile -t 789legend3-server:3.0.0.169 docker
 4. `ClientFiles.txt` 只能追加，不能删（删了服务端会全量扫描下发 142 项）
 5. 热替换 `Server.dll` 必须同时替换同批 `Library.dll`
 
+## 文档
+
+- [GM 命令使用指南](docs/GM命令使用指南.md) —— 按 `Server/Models/PlayerObject.cs` 逐条核对整理，含权限分级、聊天前缀、本服自研命令（`@武器等级`、`@状态`/`@清状态`、`@批量屏蔽掉落`）与常用组合示例
+
 ## 许可
 
 继承上游 Zircon 项目 LICENSE；二次开发部分仅供学习交流，请勿用于商业侵权用途。
