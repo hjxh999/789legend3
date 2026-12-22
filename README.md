@@ -41,6 +41,25 @@ docker build -f docker/Dockerfile -t 789legend3-server:3.0.0.169 docker
 > 注意：`Server.dll` 必须 AnyCPU；Linux arm64 容器不接受 x64 PE。
 > `Server.dll` 与 `Library.dll` 必须同批发布、版本配对。
 
+## 自动构建镜像（推 tag 即出双架构镜像）
+
+`.github/workflows/docker-publish.yml` 会在**推 tag**（或手动触发）时用 buildx 从源码编译，产出 `linux/amd64` + `linux/arm64` 的同一 manifest 镜像。
+
+```bash
+# 发一版镜像
+git tag v3.0.0.170
+git push origin v3.0.0.170
+```
+
+产出：
+
+| 仓库 | 标签 |
+|---|---|
+| `ghcr.io/hjxh999/789legend3` | `3.0.0.170`、`latest`（用 `GITHUB_TOKEN` 自动推送，无需配置） |
+| `hjxh/789legend3-server` | 同上（需要在仓库 Secrets 里配 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`（用 Docker Hub 的 Access Token，没有就用密码），没配就只推 GHCR） |
+
+流程内自带两道闸：先按 `linux/amd64` 试构建并 `dotnet --list-runtimes` 验证运行时，通过后才做双架构推送。CI 用的是 `docker/Dockerfile.ci`（多阶段构建，`dotnet publish -p:PlatformTarget=AnyCPU -p:UseAppHost=false`，入口 `dotnet Server.dll`），与本地手打的 `docker/Dockerfile` 互不影响。
+
 ## 技术要点
 
 - 服务端：.NET 8 + ASP.NET Core，游戏 7000 端口，管理后台 7080 端口

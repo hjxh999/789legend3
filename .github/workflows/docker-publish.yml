@@ -1,0 +1,131 @@
+name: 构建并推送双架构镜像
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '镜像版本号，如 3.0.0.170（不带 v）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  DOCKERHUB_IMAGE: hjxh/789legend3-server
+  GHCR_IMAGE: ghcr.io/hjxh999/789legend3
+
+jobs:
+  build:
+    name: buildx 双架构构建
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    steps:
+      - name: 取出源码
+        uses: actions/checkout@v4
+
+      - name: 解析版本号
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ inputs.version }}"
+          else
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+          if [ -z "$VER" ]; then
+            echo "取不到版本号，退出"; exit 1
+          fi
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "本次版本号：$VER"
+
+      - name: 安装 QEMU（跨架构）
+        uses: docker/setup-qemu-action@v3
+
+      - name: 准备 buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 Docker Hub（配了 secrets 才执行）
+        if: env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 决定要推的仓库
+        id: imgs
+        run: |
+          LIST="${{ env.GHCR_IMAGE }}"
+          if [ -n "${{ env.DOCKERHUB_TOKEN }}" ]; then
+            LIST="${LIST}"$'\n'"${{ env.DOCKERHUB_IMAGE }}"
+          else
+            echo "::warning::未配置 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN，只推 GHCR"
+          fi
+          {
+            echo 'list<<__EOF__'
+            echo "$LIST"
+            echo '__EOF__'
+          } >> "$GITHUB_OUTPUT"
+          echo "推送目标："
+          echo "$LIST"
+
+      - name: 生成镜像标签
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.imgs.outputs.list }}
+          tags: |
+            type=raw,value=${{ steps.v.outputs.ver }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.version=${{ steps.v.outputs.ver }}
+
+      - name: 冒烟测试（先用 amd64 编一次并检查运行时）
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            -f docker/Dockerfile.ci \
+            -t smoke:test \
+            --load .
+          echo "---- dotnet 运行时 ----"
+          docker run --rm --platform linux/amd64 --entrypoint dotnet smoke:test --list-runtimes
+          echo "---- 程序目录 ----"
+          docker run --rm --platform linux/amd64 --entrypoint ls smoke:test -1 /zircon | head -40
+
+      - name: 构建并推送 amd64 + arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.ci
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 写入摘要
+        run: |
+          {
+            echo "## 镜像已发布：${{ steps.v.outputs.ver }}"
+            echo ""
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+            echo ""
+            echo "- 架构：linux/amd64 + linux/arm64（同一 manifest）"
+            echo "- 源码提交：\`${{ github.sha }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

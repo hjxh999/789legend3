@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# ─────────────────────────────────────────────────────────────
+# 789传奇3 服务端镜像（CI 用：直接从源码编译，支持 amd64/arm64 双架构）
+#
+# 与 docker/Dockerfile 的区别：
+#   那个是"把本地 publish 好的 app/ 拷进镜像"，只适合本机构建单架构；
+#   这个用多阶段构建，在 buildx 多架构下也能产出正确的 AnyCPU 程序。
+#
+# 用法（本地验证）：
+#   docker buildx build -f docker/Dockerfile.ci -t 789legend3-server:test .
+# ─────────────────────────────────────────────────────────────
+
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# 先拷工程文件，利用层缓存加速依赖还原
+COPY Server/Server.csproj Server/
+COPY Library/Library/Library.csproj Library/Library/
+RUN dotnet restore Server/Server.csproj
+
+# 再拷源码并发布
+COPY . .
+RUN dotnet publish Server/Server.csproj \
+      -c Release \
+      -o /app \
+      -p:PlatformTarget=AnyCPU \
+      -p:UseAppHost=false \
+      -p:DebugType=none \
+      -p:GenerateDocumentationFile=false \
+      --no-restore
+
+# ── 运行时镜像 ──
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+LABEL org.opencontainers.image.title="789Legend3 Server" \
+      org.opencontainers.image.description="789传奇3 (Legend of Mir 3 / Zircon) server, built from source" \
+      org.opencontainers.image.source="https://github.com/hjxh999/789legend3"
+
+WORKDIR /zircon
+COPY --from=build /app/ /zircon/
+
+ENV TZ=Asia/Shanghai
+EXPOSE 7000 7080
+
+# 用 dotnet 启动 AnyCPU 的 Server.dll，不依赖架构相关的 apphost
+ENTRYPOINT ["dotnet", "Server.dll"]
