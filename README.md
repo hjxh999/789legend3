@@ -64,7 +64,7 @@ git push origin v3.0.0.170
 
 - 服务端：.NET 8 + ASP.NET Core，游戏 7000 端口，管理后台 7080 端口
 - 客户端：.NET Framework 4.8（net48 版 `Library.dll`），客户端更新走服务端在线更新（`ClientFiles.txt` 白名单）
-- 数据库：`datas/Database/System.db`（SQLite）
+- 数据库：`datas/Database/System.db`（MirDB 自定义序列化格式，**不是 SQLite**，sqlite3 / python sqlite3 打不开；读写请用服务端自带的 `DumpTool`）
 - 已实现的自定义系统：师徒系统（拜师/收徒/专属技能/声望）、器魄、精炼、内挂、租赁随从、传送助手、武器工艺、新手指引 NPC 等
 
 ## 发版规矩（重要）
