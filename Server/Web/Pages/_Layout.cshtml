@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - 789传奇3管理后台</title>
+    <!-- Bootstrap CSS (本地资源) -->
+    <link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true">
+    <link href="/lib/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="/css/admin.css?v=c170" rel="stylesheet">
+    @RenderSection("Styles", required: false)
+</head>
+<body>
+    <!-- 全站 CSRF 令牌（供 AJAX 请求取用） -->
+    <div class="d-none" id="afTokenHolder">@Html.AntiForgeryToken()</div>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-brand">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-shield-lock-fill me-2"></i>
+                    <div>
+                        <h5 class="mb-0">789传奇3</h5>
+                        <small>管理后台</small>
+                    </div>
+                </div>
+            </div>
+            <ul class="nav flex-column mt-3">
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Dashboard" ? "active" : "")" href="/Dashboard" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="仪表盘">
+                        <i class="bi bi-speedometer2"></i>
+                        <span>仪表盘</span>
+                    </a>
+                </li>
+
+                <li class="nav-section">玩家管理</li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Players" ? "active" : "")" href="/Players" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="在线玩家">
+                        <i class="bi bi-people"></i>
+                        <span>在线玩家</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Accounts" ? "active" : "")" href="/Accounts" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="账户管理">
+                        <i class="bi bi-person-badge"></i>
+                        <span>账户管理</span>
+                    </a>
+                </li>
+
+                <li class="nav-section">游戏管理</li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Items" ? "active" : "")" href="/Items" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="物品管理">
+                        <i class="bi bi-box-seam"></i>
+                        <span>物品管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Maps" ? "active" : "")" href="/Maps" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="地图管理">
+                        <i class="bi bi-map"></i>
+                        <span>地图管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Monsters" ? "active" : "")" href="/Monsters" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="怪物管理">
+                        <i class="bi bi-bug"></i>
+                        <span>怪物管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Npcs" ? "active" : "")" href="/Npcs" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="NPC管理">
+                        <i class="bi bi-person-standing"></i>
+                        <span>NPC管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Skills" ? "active" : "")" href="/Skills" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="技能管理">
+                        <i class="bi bi-lightning"></i>
+                        <span>技能管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Classes" ? "active" : "")" href="/Classes" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="职业管理">
+                        <i class="bi bi-person-badge"></i>
+                        <span>职业管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Shop" ? "active" : "")" href="/Shop" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="商城管理">
+                        <i class="bi bi-shop"></i>
+                        <span>商城管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Quests" ? "active" : "")" href="/Quests" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="任务管理">
+                        <i class="bi bi-journal-check"></i>
+                        <span>任务管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Sets" ? "active" : "")" href="/Sets" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="套装管理">
+                        <i class="bi bi-collection"></i>
+                        <span>套装管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Quality" ? "active" : "")" href="/Quality" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="极品属性参数">
+                        <i class="bi bi-star"></i>
+                        <span>极品属性</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Bots" ? "active" : "")" href="/Bots" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="假人（虚拟玩家）">
+                        <i class="bi bi-person-badge"></i>
+                        <span>假人</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Events" ? "active" : "")" href="/Events" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="节日活动开关">
+                        <i class="bi bi-calendar-event"></i>
+                        <span>活动</span>
+                    </a>
+                </li>
+
+                <li class="nav-section">系统</li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "System" ? "active" : "")" href="/System" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="系统管理">
+                        <i class="bi bi-gear"></i>
+                        <span>系统管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Master" ? "active" : "")" href="/Master" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="师徒系统">
+                        <i class="bi bi-people-fill"></i>
+                        <span>师徒系统</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Settings" ? "active" : "")" href="/Settings" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="配置管理">
+                        <i class="bi bi-sliders"></i>
+                        <span>配置管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(ViewData["ActivePage"]?.ToString() == "Audit" ? "active" : "")" href="/Audit" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="操作审计">
+                        <i class="bi bi-journal-text"></i>
+                        <span>操作审计</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="top-navbar d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <button class="btn btn-outline-secondary btn-sm sidebar-toggle-mobile me-2" type="button" id="btnSidebarToggle" aria-label="打开菜单" aria-expanded="false">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <h5 class="mb-0">@ViewData["Title"]</h5>
+                </div>
+                <div class="d-flex align-items-center top-navbar-actions">
+                    <button class="btn btn-success btn-sm me-3" type="button" id="btnSaveAll" title="把后台的全部改动立即写入数据库并自动备份">
+                        <i class="bi bi-database-fill-check"></i> 保存并生效
+                    </button>
+                    <!-- 主题切换按钮 -->
+                    <button class="theme-toggle me-3" type="button" id="themeToggle" title="切换主题" aria-label="切换主题">
+                        <i class="bi bi-moon-fill theme-icon-moon"></i>
+                        <i class="bi bi-sun-fill theme-icon-sun"></i>
+                    </button>
+                    <span class="me-3 text-muted-custom top-navbar-user">
+                        <i class="bi bi-person-circle me-1"></i>@User.Identity?.Name
+                    </span>
+                    <a href="/Logout" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-box-arrow-right"></i> 退出
+                    </a>
+                </div>
+            </div>
+            <!-- 移动端侧栏遮罩 -->
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+            <div class="content-wrapper">
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else
+    {
+        @RenderBody()
+    }
+
+    <!-- Bootstrap JS (本地资源) -->
+    <script src="/lib/bootstrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
+    <!-- 主题切换控制器 -->
+    <script src="/js/theme-switcher.js" asp-append-version="true"></script>
+    <!-- 侧边栏控制器 -->
+    <script src="/js/admin-sidebar.js" asp-append-version="true"></script>
+    <!-- AJAX 通用函数 -->
+    <script src="/js/admin-ajax.js" asp-append-version="true"></script>
+    <script>
+        // 全局“保存并生效”：写入 System.db（旧库自动按时间备份）+ 刷新客户端库缓存
+        (function () {
+            var btn = document.getElementById('btnSaveAll');
+            if (!btn) return;
+
+            btn.addEventListener('click', function () {
+                if (btn.disabled) return;
+                btn.disabled = true;
+                var old = btn.innerHTML;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>保存中...';
+
+                var hdr = { 'X-Requested-With': 'XMLHttpRequest' };
+                var tok = document.querySelector('input[name="__RequestVerificationToken"]');
+                if (tok) hdr['RequestVerificationToken'] = tok.value;
+
+                fetch('/Save', { method: 'POST', headers: hdr })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        alert(d && d.message ? d.message : '保存完成');
+                    })
+                    .catch(function (e) {
+                        alert('保存失败：' + (e && e.message ? e.message : e));
+                    })
+                    .finally(function () {
+                        btn.disabled = false;
+                        btn.innerHTML = old;
+                    });
+            });
+        })();
+    </script>
+    <script>
+        // 防重复提交：原生 POST 表单提交后立刻禁用按钮（AJAX 表单由 admin-ajax.js 自行管理）
+        (function () {
+            document.addEventListener('submit', function (e) {
+                var f = e.target;
+                if (!f || !f.tagName || f.tagName.toLowerCase() !== 'form') return;
+                if ((f.getAttribute('method') || '').toLowerCase() !== 'post') return;
+                setTimeout(function () {
+                    if (e.defaultPrevented) return;
+                    var btns = f.querySelectorAll('button[type="submit"], input[type="submit"]');
+                    if (!btns.length) return;
+                    Array.prototype.forEach.call(btns, function (b) {
+                        if (b.disabled) return;
+                        b.disabled = true;
+                        if (b.tagName.toLowerCase() === 'button') {
+                            b.dataset.plainText = b.textContent;
+                            b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+                        }
+                    });
+                    // 兜底：若未发生页面跳转（如被服务端拦回），10 秒后恢复可点
+                    setTimeout(function () {
+                        Array.prototype.forEach.call(btns, function (b) {
+                            b.disabled = false;
+                            if (b.dataset.plainText) {
+                                b.textContent = b.dataset.plainText;
+                                delete b.dataset.plainText;
+                            }
+                        });
+                    }, 10000);
+                }, 0);
+            }, true);
+        })();
+    </script>
+    <script>
+        // 粘性操作栏贴住顶栏下沿：动态同步顶栏实际高度到 --navbar-h
+        (function () {
+            function syncNavH() {
+                var nav = document.querySelector('.top-navbar');
+                if (nav) {
+                    document.documentElement.style.setProperty('--navbar-h', nav.offsetHeight + 'px');
+                }
+            }
+            syncNavH();
+            window.addEventListener('resize', syncNavH);
+            window.addEventListener('load', syncNavH);
+        })();
+    </script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

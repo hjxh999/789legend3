@@ -1,0 +1,950 @@
+@page
+@model MapsModel
+@{
+    ViewData["Title"] = "地图管理";
+    ViewData["ActivePage"] = "Maps";
+}
+
+<!-- 粘性操作栏 -->
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">地图管理</h4>
+            <small class="text-muted-custom">地图列表、玩家传送、全服公告</small>
+        </div>
+    </div>
+</div>
+
+<!-- Broadcast -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-megaphone"></i> 全服公告
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Broadcast" class="row g-3">
+            <div class="col-md-8">
+                <input type="text" class="form-control" name="message" required placeholder="输入公告内容...">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-warning w-100">
+                    <i class="bi bi-send"></i> 发送公告
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Teleport -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-geo-alt"></i> 传送玩家
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Teleport" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">玩家名称</label>
+                <input type="text" class="form-control" name="playerName" required placeholder="在线玩家名称">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">目标地图ID</label>
+                <input type="number" class="form-control" name="mapIndex" id="teleportMapIndex" required placeholder="地图索引">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">X 坐标</label>
+                <input type="number" class="form-control" name="x" value="0" placeholder="0=随机">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Y 坐标</label>
+                <input type="number" class="form-control" name="y" value="0" placeholder="0=随机">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-arrow-right-circle"></i> 传送
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Search -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-6">
+                <input type="text" class="form-control" name="Keyword" value="@Model.Keyword" placeholder="搜索地图名称...">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search"></i> 搜索
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 怪物刷新地图查询 -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bug"></i> 怪物刷新地图查询</span>
+        <small class="text-muted">同一只怪可同时在多张地图刷出，全部列出</small>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-8">
+                <input type="text" class="form-control" name="Monster" value="@Model.Monster" placeholder="输入怪物名（支持模糊，如 黑翼虎、异魔族、虎）">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-search"></i> 查刷怪地图
+                </button>
+            </div>
+            <div class="col-md-2">
+                <a class="btn btn-outline-secondary w-100" href="@Url.Page("/Maps")">
+                    <i class="bi bi-arrow-counterclockwise"></i> 清空
+                </a>
+            </div>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Monster))
+        {
+            <div class="alert alert-info mt-3 mb-2 py-2">
+                @Model.SpawnMessage
+            </div>
+
+            @if (Model.SpawnMaps.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover table-striped align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>地图ID</th>
+                                <th>地图名称</th>
+                                <th>地图文件</th>
+                                <th>刷怪点</th>
+                                <th>合计只数</th>
+                                <th>刷新间隔(分)</th>
+                                <th>活动刷怪点</th>
+                                <th>区域名</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.SpawnMaps)
+                            {
+                                <tr>
+                                    <td><code>@row.MapIndex</code></td>
+                                    <td><strong>@row.Description</strong></td>
+                                    <td><code>@row.FileName</code></td>
+                                    <td>@row.PointCount</td>
+                                    <td>@row.CountSum</td>
+                                    <td>
+                                        @if (row.MinDelay == row.MaxDelay)
+                                        {
+                                            <span>@row.MinDelay</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@row.MinDelay ~ @row.MaxDelay</span>
+                                        }
+                                    </td>
+                                    <td>@(row.EventPoints > 0 ? row.EventPoints.ToString() : "-")</td>
+                                    <td class="small text-muted">@(row.Regions.Any() ? string.Join("、", row.Regions) : "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="form-text mt-2">「刷怪点」= 该图上的刷新区域数量，「合计只数」= 各区域同时存在上限之和。</div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Maps Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-map"></i> 地图列表</span>
+        <div>
+            <button type="button" class="btn btn-success btn-sm me-2" onclick="createMap()">
+                <i class="bi bi-plus-lg"></i> 新建地图
+            </button>
+            <span class="badge bg-primary">共 @Model.Maps.Count 个地图</span>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>文件名</th>
+                        <th>等级限制</th>
+                        <th>尺寸</th>
+                        <th>玩家</th>
+                        <th>怪物</th>
+                        <th>随机传送</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Maps.Any())
+                    {
+                        @foreach (var map in Model.Maps)
+                        {
+                            <tr>
+                                <td><code>@map.Index</code></td>
+                                <td><strong>@map.Description</strong></td>
+                                <td><small class="text-muted">@map.FileName</small></td>
+                                <td>
+                                    @if (map.MinimumLevel > 0 || map.MaximumLevel > 0)
+                                    {
+                                        <span>@map.MinimumLevel - @map.MaximumLevel</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">无限制</span>
+                                    }
+                                </td>
+                                <td>@map.Width x @map.Height</td>
+                                <td>
+                                    @if (map.PlayerCount > 0)
+                                    {
+                                        <span class="badge bg-success">@map.PlayerCount</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0</span>
+                                    }
+                                </td>
+                                <td>@map.MonsterCount</td>
+                                <td>
+                                    <span class="badge @(map.AllowRT == "允许" ? "bg-success" : "bg-danger")">@map.AllowRT</span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-warning fw-bold"
+                                                onclick="openSpawnModal(@map.Index, '@map.Description')"
+                                                title="刷怪设置（刷什么怪/多少只/多久刷/范围）"
+                                                style="color:#1a1a1a;box-shadow:0 0 0 2px rgba(255,193,7,.35)">
+                                            <i class="bi bi-bug-fill"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary"
+                                                onclick="editMap(@map.Index)"
+                                                title="编辑地图">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-success"
+                                                onclick="fillTeleport(@map.Index, '@map.Description')"
+                                                title="传送到此地图">
+                                            <i class="bi bi-geo-alt"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox display-6"></i>
+                                <p class="mb-0 mt-2">没有找到地图</p>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Spawn Modal (3.0.0.99 刷怪设置) -->
+<div class="modal fade" id="mapSpawnModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title" id="spawnModalTitle"><i class="bi bi-bug"></i> 刷怪设置</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info py-2 mb-3">
+                    <i class="bi bi-lightning-charge"></i>
+                    保存后<b>立即生效</b>，不用重启服务端。删掉一条刷怪配置只停止补刷，已经刷出来的怪会留在原地。
+                    <div class="mt-1"><small id="spawnSizeHint" class="text-muted"></small></div>
+                </div>
+
+                <!-- 新增 / 编辑 -->
+                <form id="respawnForm" onsubmit="return false;">
+                    <input type="hidden" id="spawnRespawnIndex" value="0">
+                    <input type="hidden" id="spawnMonsterIndex" value="">
+
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-plus-circle"></i> 刷怪配置
+                        <small class="text-muted ms-2" id="spawnFormHint">选好怪、填几只和间隔、选范围，点右下角绿色「添加到刷怪点」立即生效。</small>
+                    </h6>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label">刷什么怪 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="spawnSearch" placeholder="输入怪物名字或 ID 搜索…" autocomplete="off">
+                            <select class="form-select mt-1" id="spawnSearchResults" size="5" style="display:none"></select>
+                            <div class="form-text">已选：<span id="spawnSearchPicked" class="fw-bold" style="color:var(--color-text-primary)">未选择</span></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">一次刷几只 <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="spawnCount" value="1" min="1" max="500">
+                            <div class="form-text">该范围同时存在的上限只数</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">刷新间隔（分钟）<span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="spawnDelay" value="10" min="1" max="9999999">
+                            <div class="form-text">勾「全服公告」= 固定间隔；不勾 = 间隔的 0.5~1.5 倍随机。填 1000000+N 表示每天第 N 分钟刷一次。</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">刷怪范围点</label>
+                            <select class="form-select" id="spawnRegionSelect"></select>
+                            <div class="form-text">选已有区域可复用；要新开一片就选「新建矩形范围」并填坐标。</div>
+                        </div>
+                        <div class="col-md-6" id="spawnRectBox">
+                            <label class="form-label">矩形范围坐标（左上 → 右下）</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">X1</span>
+                                <input type="number" class="form-control" id="spawnRectX1" value="0" min="0">
+                                <span class="input-group-text">Y1</span>
+                                <input type="number" class="form-control" id="spawnRectY1" value="0" min="0">
+                                <span class="input-group-text">X2</span>
+                                <input type="number" class="form-control" id="spawnRectX2" value="0" min="0">
+                                <span class="input-group-text">Y2</span>
+                                <input type="number" class="form-control" id="spawnRectY2" value="0" min="0">
+                            </div>
+                            <div class="form-text">面积上限 20000 格；建议先框一小块，别整图。</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">掉落组 DropSet</label>
+                            <input type="number" class="form-control" id="spawnDropSet" value="0" min="0">
+                            <div class="form-text">0 = 用怪物默认掉落</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">节日怪概率（1/N）</label>
+                            <input type="number" class="form-control" id="spawnEaster" value="0" min="0">
+                            <div class="form-text">0 = 关闭；活动期间才生效</div>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="spawnEventSpawn">
+                                <label class="form-check-label" for="spawnEventSpawn">活动刷怪（不自动刷新，只由事件触发）</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="spawnAnnounce">
+                                <label class="form-check-label" for="spawnAnnounce">刷出时全服公告</label>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+
+                <hr class="my-4">
+
+                <!-- 现有刷怪配置 -->
+                <h6 class="border-bottom pb-2 mb-3">
+                    <i class="bi bi-list-ul"></i> 本图刷怪配置
+                    <span class="badge bg-secondary" id="spawnListCount">0</span>
+                    <small class="text-muted ms-2">每行 = 哪只怪、在哪片范围、刷几只、多久刷一轮；「已刷」是当前存活只数</small>
+                </h6>
+                <div class="table-responsive" style="max-height:340px;overflow:auto">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th>ID</th>
+                                <th>刷什么怪</th>
+                                <th>范围</th>
+                                <th>几只</th>
+                                <th>间隔</th>
+                                <th>已刷</th>
+                                <th>标记</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="spawnListBody">
+                            <tr><td colspan="8" class="text-center text-muted py-3">加载中…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between flex-wrap gap-2">
+                <span class="small me-auto text-muted" id="spawnFooterHint">
+                    <i class="bi bi-info-circle"></i> 选怪 → 填几只/多久 → 选范围 → 点右边绿色「添加到刷怪点」
+                </span>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="cancelRespawnEdit()">清空/取消编辑</button>
+                    <button type="button" class="btn btn-success btn-lg fw-bold px-4" id="spawnSaveBtn" onclick="saveRespawn()">
+                        <i class="bi bi-plus-lg"></i> 添加到刷怪点
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Map Modal (Create/Edit) -->
+<div class="modal fade" id="mapModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" id="mapModalHeader">
+                <h5 class="modal-title" id="mapModalTitle"><i class="bi bi-pencil"></i> 编辑地图</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="mapForm">
+                <div class="modal-body">
+                    <input type="hidden" name="mapIndex" id="editMapIndex">
+
+                    <!-- Basic Info -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-info-circle"></i> 基本信息</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label">地图文件名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="fileName" id="editFileName" required placeholder="例如: 0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">地图名称</label>
+                            <input type="text" class="form-control" name="description" id="editDescription" placeholder="例如: 比奇省">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">小地图</label>
+                            <input type="number" class="form-control" name="miniMap" id="editMiniMap" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">技能延迟</label>
+                            <input type="number" class="form-control" name="skillDelay" id="editSkillDelay" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label">光照设置</label>
+                            <select class="form-select" name="light" id="editLight">
+                                <option value="0">无 (None)</option>
+                                <option value="1">白天 (Dawn)</option>
+                                <option value="2">白天 (Day)</option>
+                                <option value="3">傍晚 (Evening)</option>
+                                <option value="4">夜晚 (Night)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">战斗设置</label>
+                            <select class="form-select" name="fight" id="editFight">
+                                <option value="0">安全区 (Safe)</option>
+                                <option value="1">普通 (Normal)</option>
+                                <option value="2">自由PK (Fight)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最低等级</label>
+                            <input type="number" class="form-control" name="minimumLevel" id="editMinimumLevel" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最高等级</label>
+                            <input type="number" class="form-control" name="maximumLevel" id="editMaximumLevel" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <!-- Flags -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-toggles"></i> 功能开关</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="allowRT" id="editAllowRT" value="true">
+                                <label class="form-check-label" for="editAllowRT">允许随机传送</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="allowTT" id="editAllowTT" value="true">
+                                <label class="form-check-label" for="editAllowTT">允许回城</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="canHorse" id="editCanHorse" value="true">
+                                <label class="form-check-label" for="editCanHorse">允许骑马</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="canMine" id="editCanMine" value="true">
+                                <label class="form-check-label" for="editCanMine">允许挖矿</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="canMarriageRecall" id="editCanMarriageRecall" value="true">
+                                <label class="form-check-label" for="editCanMarriageRecall">允许夫妻传送</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="allowRecall" id="editAllowRecall" value="true">
+                                <label class="form-check-label" for="editAllowRecall">允许召唤</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rates -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-bar-chart"></i> 倍率设置 (0=使用全局配置，最小值≤最大值时随机取值)</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">怪物血量(%)</label>
+                            <input type="number" class="form-control" name="monsterHealth" id="editMonsterHealth" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大血量(%)</label>
+                            <input type="number" class="form-control" name="maxMonsterHealth" id="editMaxMonsterHealth" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">怪物伤害(%)</label>
+                            <input type="number" class="form-control" name="monsterDamage" id="editMonsterDamage" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大伤害(%)</label>
+                            <input type="number" class="form-control" name="maxMonsterDamage" id="editMaxMonsterDamage" min="0" max="9999999">
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">经验倍率(%)</label>
+                            <input type="number" class="form-control" name="experienceRate" id="editExperienceRate" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大经验(%)</label>
+                            <input type="number" class="form-control" name="maxExperienceRate" id="editMaxExperienceRate" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">掉落倍率(%)</label>
+                            <input type="number" class="form-control" name="dropRate" id="editDropRate" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大掉落(%)</label>
+                            <input type="number" class="form-control" name="maxDropRate" id="editMaxDropRate" min="0" max="9999999">
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">金币倍率(%)</label>
+                            <input type="number" class="form-control" name="goldRate" id="editGoldRate" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大金币(%)</label>
+                            <input type="number" class="form-control" name="maxGoldRate" id="editMaxGoldRate" min="0" max="9999999">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <span class="text-muted me-auto"><i class="bi bi-exclamation-triangle"></i> 需要 SuperAdmin 权限</span>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" id="mapSubmitBtn">
+                        <i class="bi bi-check-lg"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+// ==================== 3.0.0.99 刷怪设置 ====================
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+var curSpawnMapIndex = 0;
+var curSpawnRegions = [];
+var curSpawnList = [];
+var spawnSearchTimer = null;
+
+function openSpawnModal(mapIndex, mapName) {
+    curSpawnMapIndex = parseInt(mapIndex, 10) || 0;
+    document.getElementById('spawnModalTitle').innerHTML = '<i class="bi bi-bug"></i> 刷怪设置 — ' + escapeHtml(mapName || '') + ' [' + curSpawnMapIndex + ']';
+    resetSpawnForm();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('mapSpawnModal')).show();
+    loadMapSpawns();
+}
+
+function resetSpawnForm() {
+    document.getElementById('spawnRespawnIndex').value = '0';
+    document.getElementById('spawnSearch').value = '';
+    document.getElementById('spawnSearchResults').innerHTML = '';
+    document.getElementById('spawnSearchResults').style.display = 'none';
+    document.getElementById('spawnSearchPicked').textContent = '未选择';
+    document.getElementById('spawnMonsterIndex').value = '';
+    document.getElementById('spawnCount').value = 1;
+    document.getElementById('spawnDelay').value = 10;
+    document.getElementById('spawnDropSet').value = 0;
+    document.getElementById('spawnEaster').value = 0;
+    document.getElementById('spawnEventSpawn').checked = false;
+    document.getElementById('spawnAnnounce').checked = false;
+    document.getElementById('spawnRectX1').value = 0;
+    document.getElementById('spawnRectY1').value = 0;
+    document.getElementById('spawnRectX2').value = 0;
+    document.getElementById('spawnRectY2').value = 0;
+    document.getElementById('spawnSaveBtn').innerHTML = '<i class="bi bi-plus-lg"></i> 添加到刷怪点';
+    document.getElementById('spawnFormHint').textContent = '选好怪、填几只和间隔、选范围，点右下角绿色「添加到刷怪点」立即生效。';
+}
+
+function loadMapSpawns() {
+    const body = document.getElementById('spawnListBody');
+    body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">加载中…</td></tr>';
+
+    fetch(`/Maps?handler=MapSpawns&mapIndex=${curSpawnMapIndex}`, { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(res => {
+            if (!res || !res.success) {
+                body.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-3">' + escapeHtml((res && res.message) || '加载失败') + '</td></tr>';
+                return;
+            }
+            const d = res.data;
+            curSpawnRegions = d.regions || [];
+            document.getElementById('spawnSizeHint').textContent = '地图尺寸 ' + d.width + ' x ' + d.height + '（坐标从 0 开始，右下角上限 ' + (d.width - 1) + ',' + (d.height - 1) + '）';
+            renderSpawnRegionSelect();
+            renderSpawnList(d.respawns || [], d.regions || []);
+        })
+        .catch(e => {
+            body.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-3">请求失败: ' + escapeHtml(e.message) + '</td></tr>';
+        });
+}
+
+function renderSpawnRegionSelect() {
+    const sel = document.getElementById('spawnRegionSelect');
+    sel.innerHTML = '<option value="0">＋ 新建矩形范围（用下面 4 个坐标）</option>' +
+        curSpawnRegions.map(r => {
+            const rect = (r.x1 >= 0) ? ` (${r.x1},${r.y1})-(${r.x2},${r.y2})` : '';
+            return `<option value="${r.index}">${escapeHtml(r.name || ('区域 ' + r.index))}${rect} · ${r.points} 格</option>`;
+        }).join('');
+    toggleRectInputs();
+}
+
+function toggleRectInputs() {
+    const v = document.getElementById('spawnRegionSelect').value;
+    document.getElementById('spawnRectBox').style.display = (v === '0') ? '' : 'none';
+}
+
+function renderSpawnList(list, regions) {
+    const body = document.getElementById('spawnListBody');
+    curSpawnList = list;
+    document.getElementById('spawnListCount').textContent = list.length;
+
+    if (list.length === 0) {
+        body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">这张地图还没有刷怪配置，在上面选好怪点「添加到刷怪点」就有了。</td></tr>';
+        return;
+    }
+
+    body.innerHTML = list.map(x => {
+        const delayText = x.delay >= 1000000
+            ? ('每天 ' + fmtMinuteOfDay(x.delay - 1000000))
+            : (x.delay + ' 分钟');
+        const flags = [];
+        if (x.eventSpawn) flags.push('<span class="badge bg-secondary">活动刷怪</span>');
+        if (x.announce) flags.push('<span class="badge bg-warning text-dark">全服公告</span>');
+        if (x.easterChance > 0) flags.push('<span class="badge bg-danger">节日怪 1/' + x.easterChance + '</span>');
+        if (x.dropSet !== 0) flags.push('<span class="badge bg-info text-dark">DropSet ' + x.dropSet + '</span>');
+        return `<tr>
+            <td><code>${x.index}</code></td>
+            <td>${escapeHtml(x.monsterName)}<br><small class="text-muted">#${x.monsterIndex} Lv${x.monsterLevel}</small></td>
+            <td><small>${escapeHtml(x.regionName)}</small></td>
+            <td>${x.count}</td>
+            <td>${delayText}</td>
+            <td><span class="badge ${x.alive > 0 ? 'bg-success' : 'bg-light text-secondary border'}">${x.alive}</span></td>
+            <td>${flags.join(' ') || '<span class="text-muted">-</span>'}</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary" onclick="editRespawnByIdx(${x.index})" title="编辑">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="deleteRespawnByIdx(${x.index})" title="删除">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function fmtMinuteOfDay(m) {
+    const h = Math.floor(m / 60), mm = m % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+}
+
+function editRespawnByIdx(idx) {
+    const x = curSpawnList.find(v => v.index === idx);
+    if (!x) return;
+    document.getElementById('spawnRespawnIndex').value = x.index;
+    document.getElementById('spawnMonsterIndex').value = x.monsterIndex;
+    document.getElementById('spawnSearchPicked').textContent = x.monsterName + ' [' + x.monsterIndex + ']';
+    document.getElementById('spawnRegionSelect').value = String(x.regionIndex);
+    toggleRectInputs();
+    document.getElementById('spawnCount').value = x.count;
+    document.getElementById('spawnDelay').value = x.delay;
+    document.getElementById('spawnDropSet').value = x.dropSet;
+    document.getElementById('spawnEaster').value = x.easterChance;
+    document.getElementById('spawnEventSpawn').checked = !!x.eventSpawn;
+    document.getElementById('spawnAnnounce').checked = !!x.announce;
+    document.getElementById('spawnSaveBtn').innerHTML = '<i class="bi bi-check-lg"></i> 保存修改';
+    document.getElementById('spawnFormHint').textContent = '正在编辑第 #' + x.index + ' 条刷怪配置，改完点右下角「保存修改」。';
+    document.getElementById('respawnForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function cancelRespawnEdit() {
+    resetSpawnForm();
+}
+
+function saveRespawn() {
+    const monsterIndex = parseInt(document.getElementById('spawnMonsterIndex').value, 10) || 0;
+    if (monsterIndex <= 0) { ToastManager.warning('请先搜索并选择要刷的怪物'); return; }
+
+    const regionIndex = parseInt(document.getElementById('spawnRegionSelect').value, 10) || 0;
+    const params = new URLSearchParams();
+    params.set('mapIndex', curSpawnMapIndex);
+    params.set('respawnIndex', document.getElementById('spawnRespawnIndex').value || '0');
+    params.set('monsterIndex', monsterIndex);
+    params.set('regionIndex', regionIndex);
+    params.set('rectX1', document.getElementById('spawnRectX1').value || '0');
+    params.set('rectY1', document.getElementById('spawnRectY1').value || '0');
+    params.set('rectX2', document.getElementById('spawnRectX2').value || '0');
+    params.set('rectY2', document.getElementById('spawnRectY2').value || '0');
+    params.set('count', document.getElementById('spawnCount').value || '1');
+    params.set('delay', document.getElementById('spawnDelay').value || '10');
+    params.set('dropSet', document.getElementById('spawnDropSet').value || '0');
+    params.set('easterChance', document.getElementById('spawnEaster').value || '0');
+    params.set('eventSpawn', document.getElementById('spawnEventSpawn').checked);
+    params.set('announce', document.getElementById('spawnAnnounce').checked);
+
+    const btn = document.getElementById('spawnSaveBtn');
+    btn.disabled = true;
+
+    fetch('/Maps?handler=SaveRespawn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            btn.disabled = false;
+            if (res && res.success) {
+                ToastManager.success(res.message || '已保存');
+                resetSpawnForm();
+                loadMapSpawns();
+            } else {
+                ToastManager.error((res && res.message) || '保存失败');
+            }
+        })
+        .catch(e => { btn.disabled = false; ToastManager.error('请求失败: ' + e.message); });
+}
+
+function deleteRespawnByIdx(respawnIndex) {
+    const x = curSpawnList.find(v => v.index === respawnIndex);
+    const monsterName = x ? x.monsterName : '';
+    if (!confirm('确定删掉这条刷怪配置 #' + respawnIndex + '（' + monsterName + '）？\n已经刷出来的怪会留在原地，死后不再补刷。')) return;
+
+    const params = new URLSearchParams();
+    params.set('respawnIndex', respawnIndex);
+
+    fetch('/Maps?handler=DeleteRespawn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) {
+                ToastManager.success(res.message || '已删除');
+                loadMapSpawns();
+            } else {
+                ToastManager.error((res && res.message) || '删除失败');
+            }
+        })
+        .catch(e => ToastManager.error('请求失败: ' + e.message));
+}
+
+// 怪物搜索（只用于刷怪弹窗）
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('spawnSearch');
+    const list = document.getElementById('spawnSearchResults');
+    if (!input || !list) return;
+
+    input.addEventListener('input', function () {
+        clearTimeout(spawnSearchTimer);
+        const kw = this.value.trim();
+        if (kw.length === 0) { list.innerHTML = ''; list.style.display = 'none'; return; }
+        spawnSearchTimer = setTimeout(function () {
+            fetch('/Maps?handler=SearchSpawnMonsters&q=' + encodeURIComponent(kw), { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(res => {
+                    if (!res || !res.success) return;
+                    list.innerHTML = '';
+                    (res.data || []).forEach(m => {
+                        const o = document.createElement('option');
+                        o.value = m.index;
+                        o.textContent = m.name + ' [' + m.index + '] Lv' + m.level + (m.isPlaceholder ? ' （占位怪·不建议）' : '');
+                        list.appendChild(o);
+                    });
+                    list.style.display = (list.options.length > 0) ? '' : 'none';
+                })
+                .catch(() => { });
+        }, 250);
+    });
+
+    list.addEventListener('change', function () {
+        const opt = list.options[list.selectedIndex];
+        if (!opt || !opt.value) return;
+        document.getElementById('spawnMonsterIndex').value = opt.value;
+        document.getElementById('spawnSearchPicked').textContent = opt.textContent;
+        list.style.display = 'none';
+    });
+
+    document.getElementById('spawnRegionSelect').addEventListener('change', toggleRectInputs);
+});
+</script>
+<script>
+var isCreateMode = false;
+
+// 全服公告表单 - AJAX提交
+document.addEventListener('DOMContentLoaded', function() {
+    const broadcastForm = document.querySelector('form[action*="handler=Broadcast"]');
+    if (broadcastForm) {
+        AjaxForm.bindOne(broadcastForm, {
+            successMessage: '公告已成功发送',
+            resetForm: true
+        });
+    }
+
+    // 传送玩家表单 - AJAX提交
+    const teleportForm = document.querySelector('form[action*="handler=Teleport"]');
+    if (teleportForm) {
+        AjaxForm.bindOne(teleportForm, {
+            successMessage: '玩家已成功传送',
+            resetForm: false
+        });
+    }
+
+    // 地图模态框表单 - AJAX提交
+    const mapForm = document.getElementById('mapForm');
+    if (mapForm) {
+        AjaxForm.bindOne(mapForm, {
+            successMessage: '地图信息已保存',
+            closeModal: true,
+            modalId: 'mapModal'
+        });
+    }
+});
+
+function fillTeleport(mapIndex, mapName) {
+    document.getElementById('teleportMapIndex').value = mapIndex;
+    document.querySelector('input[name="playerName"]').focus();
+}
+
+function createMap() {
+    isCreateMode = true;
+    // Reset form
+    document.getElementById('mapForm').reset();
+    document.getElementById('editMapIndex').value = '';
+    document.getElementById('mapForm').action = '/Maps?handler=CreateMap';
+
+    // Set default values
+    document.getElementById('editMiniMap').value = 0;
+    document.getElementById('editSkillDelay').value = 0;
+    document.getElementById('editLight').value = 2;
+    document.getElementById('editFight').value = 1;
+    document.getElementById('editMinimumLevel').value = 0;
+    document.getElementById('editMaximumLevel').value = 0;
+    document.getElementById('editAllowRT').checked = true;
+    document.getElementById('editAllowTT').checked = true;
+    document.getElementById('editCanHorse').checked = false;
+    document.getElementById('editCanMine').checked = false;
+    document.getElementById('editCanMarriageRecall').checked = true;
+    document.getElementById('editAllowRecall').checked = true;
+    document.getElementById('editMonsterHealth').value = 0;
+    document.getElementById('editMaxMonsterHealth').value = 0;
+    document.getElementById('editMonsterDamage').value = 0;
+    document.getElementById('editMaxMonsterDamage').value = 0;
+    document.getElementById('editDropRate').value = 0;
+    document.getElementById('editMaxDropRate').value = 0;
+    document.getElementById('editExperienceRate').value = 0;
+    document.getElementById('editMaxExperienceRate').value = 0;
+    document.getElementById('editGoldRate').value = 0;
+    document.getElementById('editMaxGoldRate').value = 0;
+
+    // Update modal style
+    document.getElementById('mapModalHeader').className = 'modal-header bg-success text-white';
+    document.getElementById('mapModalTitle').innerHTML = '<i class="bi bi-plus-lg"></i> 新建地图';
+    document.getElementById('mapSubmitBtn').innerHTML = '<i class="bi bi-plus-lg"></i> 创建';
+
+    // Show modal
+    new bootstrap.Modal(document.getElementById('mapModal')).show();
+}
+
+function editMap(mapIndex) {
+    isCreateMode = false;
+    document.getElementById('mapForm').action = '/Maps?handler=UpdateMap';
+
+    // Update modal style
+    document.getElementById('mapModalHeader').className = 'modal-header bg-primary text-white';
+    document.getElementById('mapModalTitle').innerHTML = '<i class="bi bi-pencil"></i> 编辑地图';
+    document.getElementById('mapSubmitBtn').innerHTML = '<i class="bi bi-check-lg"></i> 保存修改';
+
+    // Fetch map details
+    fetch(`/Maps?handler=MapDetail&mapIndex=${mapIndex}`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                const data = result.data;
+                // Fill form
+                document.getElementById('editMapIndex').value = data.index;
+                document.getElementById('editFileName').value = data.fileName;
+                document.getElementById('editDescription').value = data.description;
+                document.getElementById('editMiniMap').value = data.miniMap;
+                document.getElementById('editSkillDelay').value = data.skillDelay;
+                document.getElementById('editLight').value = data.light;
+                document.getElementById('editFight').value = data.fight;
+                document.getElementById('editMinimumLevel').value = data.minimumLevel;
+                document.getElementById('editMaximumLevel').value = data.maximumLevel;
+                document.getElementById('editAllowRT').checked = data.allowRT;
+                document.getElementById('editAllowTT').checked = data.allowTT;
+                document.getElementById('editCanHorse').checked = data.canHorse;
+                document.getElementById('editCanMine').checked = data.canMine;
+                document.getElementById('editCanMarriageRecall').checked = data.canMarriageRecall;
+                document.getElementById('editAllowRecall').checked = data.allowRecall;
+                document.getElementById('editMonsterHealth').value = data.monsterHealth;
+                document.getElementById('editMaxMonsterHealth').value = data.maxMonsterHealth;
+                document.getElementById('editMonsterDamage').value = data.monsterDamage;
+                document.getElementById('editMaxMonsterDamage').value = data.maxMonsterDamage;
+                document.getElementById('editDropRate').value = data.dropRate;
+                document.getElementById('editMaxDropRate').value = data.maxDropRate;
+                document.getElementById('editExperienceRate').value = data.experienceRate;
+                document.getElementById('editMaxExperienceRate').value = data.maxExperienceRate;
+                document.getElementById('editGoldRate').value = data.goldRate;
+                document.getElementById('editMaxGoldRate').value = data.maxGoldRate;
+
+                // Show modal
+                new bootstrap.Modal(document.getElementById('mapModal')).show();
+            } else {
+                ToastManager.error('加载地图信息失败: ' + result.message);
+            }
+        })
+        .catch(error => {
+            ToastManager.error('请求失败: ' + error.message);
+        });
+}
+</script>
+}

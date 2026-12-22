@@ -1,0 +1,445 @@
+@page
+@model QuestsModel
+@using Library
+@using Library.SystemModels
+@{
+    ViewData["Title"] = "任务管理";
+    ViewData["ActivePage"] = "Quests";
+}
+
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">任务管理</h4>
+            <small class="text-muted-custom">直接增删改任务（QuestInfo）：任务文本、开始/结束NPC、任务目标、奖励、接取条件</small>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-info alert-dismissible fade show" role="alert">
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="alert alert-warning">
+    <i class="bi bi-info-circle"></i> 本页所有改动先改服务器内存，点右上角 <strong>“保存并生效”</strong> 才写入 System.db（旧库会自动按时间备份）。
+    任务改了之后，玩家需要重新登录（拿到新的客户端库）才能看到新任务。
+</div>
+
+<!-- 新建任务 + 筛选 -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <form method="post" asp-page-handler="CreateQuest" class="row g-2">
+                    <div class="col-md-8">
+                        <label class="form-label">新建任务名称</label>
+                        <input type="text" class="form-control" name="questName" required placeholder="如：屠龙的试炼">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-plus-lg"></i> 新建任务
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="get" class="row g-2">
+                    <div class="col-md-8">
+                        <label class="form-label">筛选现有任务</label>
+                        <input type="text" class="form-control" name="Keyword" value="@Model.Keyword" placeholder="任务名 / ID / NPC名">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">筛选</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><i class="bi bi-journal-check"></i> 任务列表（共 @Model.Quests.Count 个）</div>
+    <div class="card-body">
+        @if (Model.Quests.Count == 0)
+        {
+            <div class="text-muted-custom">暂无任务记录（当前库里没有任务数据，可直接用上面的“新建任务”开始做）。</div>
+        }
+        else
+        {
+            int qi = 0;
+            foreach (var q in Model.Quests)
+            {
+                qi++;
+                string cid = $"q{q.Index}";
+                <div class="card mb-3 border-secondary">
+                    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge bg-secondary me-2">ID @q.Index</span>
+                            <strong>@q.QuestName</strong>
+                            <span class="text-muted-custom ms-2 small">
+                                开始NPC：@(q.StartNPC?.NPCName ?? "未设置")　结束NPC：@(q.FinishNPC?.NPCName ?? "未设置")
+                                　目标 @q.Tasks.Count 个　奖励 @q.Rewards.Count 个　条件 @q.Requirements.Count 个
+                            </span>
+                        </div>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#@cid">
+                            <i class="bi bi-chevron-expand"></i> 展开/收起
+                        </button>
+                    </div>
+
+                    <div class="collapse" id="@cid">
+                        <div class="card-body">
+
+                            <!-- 任务基本信息 -->
+                            <form method="post" asp-page-handler="UpdateQuest" class="row g-2 mb-3">
+                                <input type="hidden" name="questIndex" value="@q.Index" />
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-0">任务名称</label>
+                                    <input type="text" class="form-control form-control-sm" name="questName" value="@q.QuestName">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small mb-0">开始NPC ID</label>
+                                    <input type="number" class="form-control form-control-sm" name="startNpcIndex" value="@(q.StartNPC?.Index ?? 0)" min="0" title="0=不关联">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small mb-0">结束NPC ID</label>
+                                    <input type="number" class="form-control form-control-sm" name="finishNpcIndex" value="@(q.FinishNPC?.Index ?? 0)" min="0">
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-save"></i> 保存任务信息
+                                    </button>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">接取对话</label>
+                                    <textarea class="form-control form-control-sm" name="acceptText" rows="2">@q.AcceptText</textarea>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">进行中对话</label>
+                                    <textarea class="form-control form-control-sm" name="progressText" rows="2">@q.ProgressText</textarea>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">完成对话</label>
+                                    <textarea class="form-control form-control-sm" name="completedText" rows="2">@q.CompletedText</textarea>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-0">归档/历史对话</label>
+                                    <textarea class="form-control form-control-sm" name="archiveText" rows="2">@q.ArchiveText</textarea>
+                                </div>
+                            </form>
+
+                            <!-- 任务目标 -->
+                            <h6 class="mt-3"><i class="bi bi-list-check"></i> 任务目标（要打多少怪 / 收集多少物品）</h6>
+                            @if (q.Tasks.Count > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="width:70px;">ID</th>
+                                                <th style="width:150px;">类型</th>
+                                                <th style="width:120px;">物品ID</th>
+                                                <th>怪物描述</th>
+                                                <th style="width:90px;">数量</th>
+                                                <th style="width:110px;">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var t in q.Tasks)
+                                            {
+                                                <tr>
+                                                    <td>@t.Index</td>
+                                                    <td>
+                                                        <form method="post" asp-page-handler="UpdateTask" id="ut@(t.Index)">
+                                                            <input type="hidden" name="taskIndex" value="@t.Index" />
+                                                            <input type="hidden" name="questIndex" value="@q.Index" />
+                                                            <select class="form-select form-select-sm" name="taskType">
+                                                                @foreach (var tt in Model.TaskTypes)
+                                                                {
+                                                                    <option value="@((int)tt)" selected="@(tt == t.Task ? "selected" : "")">@QuestsModel.TaskTypeName(tt)</option>
+                                                                }
+                                                            </select>
+                                                        </form>
+                                                    </td>
+                                                    <td>
+                                                        <input form="ut@(t.Index)" type="number" class="form-control form-control-sm" name="itemIndex" value="@(t.ItemParameter?.Index ?? 0)" min="0">
+                                                    </td>
+                                                    <td>
+                                                        <input form="ut@(t.Index)" type="text" class="form-control form-control-sm" name="mobDescription" value="@t.MobDescription">
+                                                    </td>
+                                                    <td>
+                                                        <input form="ut@(t.Index)" type="number" class="form-control form-control-sm" name="amount" value="@t.Amount" min="1">
+                                                    </td>
+                                                    <td class="d-flex gap-1">
+                                                        <button form="ut@(t.Index)" type="submit" class="btn btn-primary btn-sm" title="保存本行"><i class="bi bi-save"></i></button>
+                                                        <form method="post" asp-page-handler="DeleteTask" onsubmit="return confirm('删除这个任务目标？');">
+                                                            <input type="hidden" name="taskIndex" value="@t.Index" />
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="删除"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td></td>
+                                                    <td colspan="5">
+                                                        <div class="small text-muted-custom mb-1">击杀怪条件（KillMonster 用）：</div>
+                                                        @if (t.MonsterDetails.Count > 0)
+                                                        {
+                                                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                                                @foreach (var d in t.MonsterDetails)
+                                                                {
+                                                                    <span class="badge bg-light text-dark border">
+                                                                        @(d.Monster?.MonsterName ?? "?")（ID @(d.Monster?.Index ?? 0)） 概率 @d.Chance 数量 @d.Amount
+                                                                        <form method="post" asp-page-handler="DeleteMonsterDetail" class="d-inline">
+                                                                            <input type="hidden" name="detailIndex" value="@d.Index" />
+                                                                            <button type="submit" class="btn btn-link btn-sm p-0 text-danger" title="删除">×</button>
+                                                                        </form>
+                                                                    </span>
+                                                                }
+                                                            </div>
+                                                        }
+                                                        <form method="post" asp-page-handler="AddMonsterDetail" class="row g-2">
+                                                            <input type="hidden" name="taskIndex" value="@t.Index" />
+                                                            <div class="col-md-2">
+                                                                <input type="number" class="form-control form-control-sm" name="monsterIndex" placeholder="怪物ID" min="1" required>
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <input type="number" class="form-control form-control-sm" name="chance" value="1" min="1" title="概率权重">
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <input type="number" class="form-control form-control-sm" name="amount" value="@t.Amount" min="1" title="需要击杀数量">
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <input type="number" class="form-control form-control-sm" name="dropSet" value="0" min="0" title="掉落组，0=默认">
+                                                            </div>
+                                                            <div class="col-md-3">
+                                                                <button type="submit" class="btn btn-outline-primary btn-sm">
+                                                                    <i class="bi bi-plus-lg"></i> 加击杀怪
+                                                                </button>
+                                                            </div>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted-custom small mb-2">还没有任务目标。</div>
+                            }
+
+                            <form method="post" asp-page-handler="AddTask" class="row g-2 mb-3">
+                                <input type="hidden" name="questIndex" value="@q.Index" />
+                                <div class="col-md-3">
+                                    <select class="form-select form-select-sm" name="taskType">
+                                        @foreach (var tt in Model.TaskTypes)
+                                        {
+                                            <option value="@((int)tt)">@QuestsModel.TaskTypeName(tt)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="itemIndex" value="0" min="0" placeholder="物品ID(GainItem用)">
+                                </div>
+                                <div class="col-md-4">
+                                    <input type="text" class="form-control form-control-sm" name="mobDescription" placeholder="怪物描述（如 半兽人）">
+                                </div>
+                                <div class="col-md-1">
+                                    <input type="number" class="form-control form-control-sm" name="amount" value="1" min="1">
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="submit" class="btn btn-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg"></i> 加目标
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- 任务奖励 -->
+                            <h6 class="mt-4"><i class="bi bi-gift"></i> 任务奖励</h6>
+                            @if (q.Rewards.Count > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="width:70px;">ID</th>
+                                                <th style="width:120px;">物品ID</th>
+                                                <th>物品</th>
+                                                <th style="width:80px;">数量</th>
+                                                <th style="width:80px;">可选</th>
+                                                <th style="width:80px;">绑定</th>
+                                                <th style="width:90px;">时长</th>
+                                                <th style="width:120px;">职业</th>
+                                                <th style="width:110px;">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var r in q.Rewards)
+                                            {
+                                                string rid = $"rw{r.Index}";
+                                                <tr>
+                                                    <td>@r.Index</td>
+                                                    <td>
+                                                        <form method="post" asp-page-handler="UpdateReward" id="@rid">
+                                                            <input type="hidden" name="rewardIndex" value="@r.Index" />
+                                                            <input type="hidden" name="questIndex" value="@q.Index" />
+                                                            <input type="number" class="form-control form-control-sm" name="itemIndex" value="@(r.Item?.Index ?? 0)" min="1" required>
+                                                        </form>
+                                                    </td>
+                                                    <td>@(r.Item?.ItemName ?? "?")</td>
+                                                    <td><input form="@rid" type="number" class="form-control form-control-sm" name="amount" value="@r.Amount" min="1"></td>
+                                                    <td>
+                                                        <input form="@rid" class="form-check-input" type="checkbox" name="choice" value="true" @(r.Choice ? "checked" : "")>
+                                                    </td>
+                                                    <td>
+                                                        <input form="@rid" class="form-check-input" type="checkbox" name="bound" value="true" @(r.Bound ? "checked" : "")>
+                                                    </td>
+                                                    <td><input form="@rid" type="number" class="form-control form-control-sm" name="duration" value="@r.Duration" min="0" title="秒，0=永久"></td>
+                                                    <td>
+                                                        <select form="@rid" class="form-select form-select-sm" name="reqClass">
+                                                            @foreach (var c in Model.Classes)
+                                                            {
+                                                                <option value="@((int)c)" selected="@(c == r.Class ? "selected" : "")">@c</option>
+                                                            }
+                                                        </select>
+                                                    </td>
+                                                    <td class="d-flex gap-1">
+                                                        <button form="@rid" type="submit" class="btn btn-primary btn-sm" title="保存本行"><i class="bi bi-save"></i></button>
+                                                        <form method="post" asp-page-handler="DeleteReward" onsubmit="return confirm('删除这条奖励？');">
+                                                            <input type="hidden" name="rewardIndex" value="@r.Index" />
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="删除"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted-custom small mb-2">还没有奖励。</div>
+                            }
+
+                            <form method="post" asp-page-handler="AddReward" class="row g-2 mb-3">
+                                <input type="hidden" name="questIndex" value="@q.Index" />
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="itemIndex" placeholder="物品ID" min="1" required>
+                                </div>
+                                <div class="col-md-1">
+                                    <input type="number" class="form-control form-control-sm" name="amount" value="1" min="1">
+                                </div>
+                                <div class="col-md-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="choice" value="true" id="ch@(q.Index)">
+                                        <label class="form-check-label small" for="ch@(q.Index)">可选</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="bound" value="true" id="bd@(q.Index)">
+                                        <label class="form-check-label small" for="bd@(q.Index)">绑定</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="duration" value="0" min="0" title="秒，0=永久">
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm" name="reqClass">
+                                        @foreach (var c in Model.Classes)
+                                        {
+                                            <option value="@((int)c)">@c</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg"></i> 加奖励
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- 接取条件 -->
+                            <h6 class="mt-4"><i class="bi bi-shield-check"></i> 接取条件</h6>
+                            @if (q.Requirements.Count > 0)
+                            {
+                                <ul class="list-group mb-2">
+                                    @foreach (var rq in q.Requirements)
+                                    {
+                                        <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                            <span class="small">
+                                                ID @rq.Index：@QuestsModel.ReqTypeName(rq.Requirement)
+                                                @if (rq.IntParameter1 != 0)
+                                                {
+                                                    <span>，数值 @rq.IntParameter1</span>
+                                                }
+                                                @if (rq.Class != RequiredClass.All)
+                                                {
+                                                    <span>，职业 @rq.Class</span>
+                                                }
+                                                @if (rq.QuestParameter != null)
+                                                {
+                                                    <span>，关联任务 @rq.QuestParameter.Index（@rq.QuestParameter.QuestName）</span>
+                                                }
+                                            </span>
+                                            <form method="post" asp-page-handler="DeleteRequirement" onsubmit="return confirm('确定要删除这条任务需求吗？');">
+                                                <input type="hidden" name="requirementIndex" value="@rq.Index" />
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" title="删除"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <div class="text-muted-custom small mb-2">没有接取条件。</div>
+                            }
+
+                            <form method="post" asp-page-handler="AddRequirement" class="row g-2 mb-3">
+                                <input type="hidden" name="questIndex" value="@q.Index" />
+                                <div class="col-md-3">
+                                    <select class="form-select form-select-sm" name="reqType">
+                                        @foreach (var rt in Model.RequirementTypes)
+                                        {
+                                            <option value="@((int)rt)">@QuestsModel.ReqTypeName(rt)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="intParam" value="0" title="等级/数值类条件用">
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm" name="reqClass">
+                                        @foreach (var c in Model.Classes)
+                                        {
+                                            <option value="@((int)c)" selected="@(c == RequiredClass.All ? "selected" : "")">@c</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="questParam" value="0" min="0" title="关联任务ID，0=无">
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg"></i> 加条件
+                                    </button>
+                                </div>
+                            </form>
+
+                            <form method="post" asp-page-handler="DeleteQuest" onsubmit="return confirm('确定删除整个任务（含目标/奖励/条件）吗？');">
+                                <input type="hidden" name="questIndex" value="@q.Index" />
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-trash"></i> 删除整个任务
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>

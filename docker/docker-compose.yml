@@ -1,0 +1,19 @@
+# 789传奇3 服务端编排文件
+# 优先用 Docker Hub 上的多架构镜像（arm64 / amd64 自动匹配）
+# 离线场景：先 docker load -i ../01_服务端镜像/xxx.tar.gz，再把 image 改成 789legend3-server:3.0.0.169
+services:
+  zircon:
+    image: hjxh/789legend3-server:3.0.0.169
+    container_name: zircon
+    restart: unless-stopped
+    user: "0:0"
+    working_dir: /zircon
+    environment:
+      - TZ=Asia/Shanghai
+    ports:
+      - "17001:7000"   # 游戏端口（外网/客户端连这个）
+      - "17081:7080"   # 管理后台 http://IP:17081
+    volumes:
+      - ./datas:/zircon/datas          # 数据库、日志、客户端更新文件，必须持久化
+      - ./mobile-res:/zircon/Web/wwwroot/resources:ro   # 可选：手机端资源
+      - /etc/localtime:/etc/localtime:ro

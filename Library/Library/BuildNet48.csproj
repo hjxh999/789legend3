@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>Library</AssemblyName>
+    <RootNamespace>Library</RootNamespace>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>12.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Deterministic>false</Deterministic>
+    <BaseOutputPath>D:\doubao\net48out\</BaseOutputPath>
+    <BaseIntermediateOutputPath>D:\doubao\net48out\obj\</BaseIntermediateOutputPath>
+    <NoWarn>CS0108;CS0114;CS0162;CS0168;CS0219;CS0414;CS0649;CS8632</NoWarn>
+  </PropertyGroup>
+</Project>

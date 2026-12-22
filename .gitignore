@@ -1,0 +1,17 @@
+# 构建产物
+bin/
+obj/
+out/
+out-c*/
+.artifacts/
+.build/
+*.user
+*.suo
+.vs/
+# 运行数据（体积大，不进仓库）
+datas/
+*.tar
+*.tar.gz
+*.zip
+*.log
+Errors/

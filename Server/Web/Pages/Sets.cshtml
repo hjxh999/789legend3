@@ -1,0 +1,393 @@
+@page
+@model SetsModel
+@using Library
+@{
+    ViewData["Title"] = "套装管理";
+    ViewData["ActivePage"] = "Sets";
+}
+
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">套装管理</h4>
+            <small class="text-muted-custom">直接操作数据库：套装属性增删改、把物品挂进/摘出套装</small>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-info alert-dismissible fade show" role="alert">
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="alert alert-warning">
+    <i class="bi bi-info-circle"></i> 改动先写内存，点右上角 <strong>“保存并生效”</strong> 才落库（旧库自动按时间备份）。
+    套装属性按“集齐件数/等级/职业”结算，玩家需要重新登录才能拿到新数据。
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <form method="post" asp-page-handler="CreateSet" class="row g-2">
+                    <div class="col-md-8">
+                        <label class="form-label">新建套装名称</label>
+                        <input type="text" class="form-control" name="setName" required placeholder="如：屠龙套装">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-plus-lg"></i> 新建套装
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="get" class="row g-2">
+                    <div class="col-md-8">
+                        <label class="form-label">筛选套装</label>
+                        <input type="text" class="form-control" name="Keyword" value="@Model.Keyword" placeholder="套装名 / ID">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">筛选</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="bi bi-search"></i> 查物品ID</div>
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-6">
+                <input type="text" class="form-control" name="ItemSearch" value="@Model.ItemSearch" placeholder="输入物品名关键字，如 屠龙 / 头盔">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">查物品</button>
+            </div>
+        </form>
+        @if (Model.ItemMatches.Count > 0)
+        {
+            <div class="table-responsive" style="max-height:240px;overflow:auto;">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th style="width:100px;">物品ID</th><th>物品名称</th></tr></thead>
+                    <tbody>
+                        @foreach (var it in Model.ItemMatches)
+                        {
+                            <tr><td><code>@it.Index</code></td><td>@it.ItemName</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><i class="bi bi-collection"></i> 套装列表（共 @Model.TotalCount 个，第 @(Math.Max(1, Model.CurrentPage)) / @Model.TotalPages 页）</div>
+    <div class="card-body">
+        @if (Model.Sets.Count == 0)
+        {
+            <div class="text-muted-custom">暂无套装记录。</div>
+        }
+        else
+        {
+            foreach (var set in Model.Sets)
+            {
+                var members = Model.GetSetItems(set);
+                string cid = $"set{set.Index}";
+                <div class="card mb-3 border-secondary">
+                    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge bg-secondary me-2">ID @set.Index</span>
+                            <strong>@set.SetName</strong>
+                            <span class="text-muted-custom ms-2 small">物品 @members.Count 件　属性 @set.SetStats.Count 条</span>
+                        </div>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#@cid">
+                            <i class="bi bi-chevron-expand"></i> 展开/收起
+                        </button>
+                    </div>
+                    <div class="collapse@(Model.Open == set.Index ? " show" : "")" id="@cid">
+                        <div class="card-body">
+
+                            <form method="post" asp-page-handler="UpdateSet" class="row g-2 mb-3">
+                                <input type="hidden" name="setIndex" value="@set.Index" />
+                                <div class="col-md-5">
+                                    <label class="form-label small mb-0">套装名称</label>
+                                    <input type="text" class="form-control form-control-sm" name="setName" value="@set.SetName">
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                                        <i class="bi bi-save"></i> 保存名称
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div class="border rounded p-3 mb-3 bg-light">
+                                <h6 class="mb-2"><i class="bi bi-people"></i> 套装适用职业 <span class="text-muted-custom small">（当前：@Model.SetClassText(set)）</span></h6>
+                                <form method="post" asp-page-handler="ApplyClass" class="row g-2 align-items-end">
+                                    <input type="hidden" name="setIndex" value="@set.Index" />
+                                    <div class="col-auto">
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" name="classes" value="1" id="c1_@set.Index" checked="@(Model.SetHasClass(set, RequiredClass.Warrior) ? "checked" : null)">
+                                            <label class="form-check-label" for="c1_@set.Index">战士</label>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" name="classes" value="2" id="c2_@set.Index" checked="@(Model.SetHasClass(set, RequiredClass.Wizard) ? "checked" : null)">
+                                            <label class="form-check-label" for="c2_@set.Index">法师</label>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" name="classes" value="4" id="c4_@set.Index" checked="@(Model.SetHasClass(set, RequiredClass.Taoist) ? "checked" : null)">
+                                            <label class="form-check-label" for="c4_@set.Index">道士</label>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" name="classes" value="8" id="c8_@set.Index" checked="@(Model.SetHasClass(set, RequiredClass.Assassin) ? "checked" : null)">
+                                            <label class="form-check-label" for="c8_@set.Index">刺客</label>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm ms-2" onclick="checkAllClasses(@set.Index)">全选</button>
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="submit" class="btn btn-warning btn-sm">
+                                            <i class="bi bi-magic"></i> 应用到本套装全部属性
+                                        </button>
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-success btn-sm" onclick="saveAndReload()">
+                                            <i class="bi bi-cloud-arrow-up"></i> 保存并生效
+                                        </button>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="text-muted-custom small">勾选哪些职业，这个套装的<strong>所有属性行</strong>都会改成这些职业（未勾选的职业穿满也不生效）。</div>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <h6><i class="bi bi-list-check"></i> 套装属性</h6>
+                            @if (set.SetStats.Count > 0)
+                            {
+                                <div class="table-responsive mb-2">
+                                    <table class="table table-sm table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="width:70px;">ID</th>
+                                                <th style="width:220px;">属性</th>
+                                                <th style="width:100px;">数值</th>
+                                                <th style="width:150px;">职业</th>
+                                                <th style="width:100px;">等级</th>
+                                                <th style="width:110px;">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var st in set.SetStats)
+                                            {
+                                                string sid = $"st{st.Index}";
+                                                <tr>
+                                                    <td>@st.Index</td>
+                                                    <td>
+                                                        <form method="post" asp-page-handler="UpdateStat" id="@sid">
+                                                            <input type="hidden" name="statIndex" value="@st.Index" />
+                                                            <input type="hidden" name="setIndex" value="@set.Index" />
+                                                            <select class="form-select form-select-sm stat-sel" name="stat" data-cur="@((int)st.Stat)"></select>
+                                                        </form>
+                                                    </td>
+                                                    <td><input form="@sid" type="number" class="form-control form-control-sm" name="amount" value="@st.Amount"></td>
+                                                    <td>
+                                                        <select form="@sid" class="form-select form-select-sm" name="reqClass">
+                                                            @foreach (var c in Model.Classes)
+                                                            {
+                                                                <option value="@((int)c)" selected="@(c == st.Class ? "selected" : "")">@Server.Web.Services.StatDisplay.ClassName(c)</option>
+                                                            }
+                                                        </select>
+                                                    </td>
+                                                    <td><input form="@sid" type="number" class="form-control form-control-sm" name="level" value="@st.Level" min="0"></td>
+                                                    <td class="d-flex gap-1">
+                                                        <button form="@sid" type="submit" class="btn btn-primary btn-sm" title="保存本行"><i class="bi bi-save"></i></button>
+                                                        <form method="post" asp-page-handler="DeleteStat" onsubmit="return confirm('删除这条套装属性？');">
+                                                            <input type="hidden" name="statIndex" value="@st.Index" />
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="删除"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted-custom small mb-2">还没有属性。</div>
+                            }
+
+                            <form method="post" asp-page-handler="AddStat" class="row g-2 mb-3">
+                                <input type="hidden" name="setIndex" value="@set.Index" />
+                                <div class="col-md-3">
+                                    <select class="form-select form-select-sm stat-sel" name="stat"></select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="amount" value="1" placeholder="数值">
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm" name="reqClass">
+                                        @foreach (var c in Model.Classes)
+                                        {
+                                            <option value="@((int)c)" selected="@(c == RequiredClass.All ? "selected" : "")">@Server.Web.Services.StatDisplay.ClassName(c)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" name="level" value="0" min="0" title="需要等级，0=不限">
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg"></i> 加属性
+                                    </button>
+                                </div>
+                            </form>
+
+                            <h6 class="mt-4"><i class="bi bi-box-seam"></i> 套装包含的物品</h6>
+                            @if (members.Count > 0)
+                            {
+                                <ul class="list-group mb-2">
+                                    @foreach (var it in members)
+                                    {
+                                        <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                            <span class="small"><code>@it.Index</code>　@it.ItemName</span>
+                                            <form method="post" asp-page-handler="RemoveItem" onsubmit="return confirm('确定要把该物品移出套装吗？');">
+                                                <input type="hidden" name="itemIndex" value="@it.Index" />
+                                                <button type="submit" class="btn btn-outline-warning btn-sm">移出套装</button>
+                                            </form>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <div class="text-muted-custom small mb-2">套装里还没有物品。</div>
+                            }
+
+                            <form method="post" asp-page-handler="AddItem" class="row g-2 mb-3">
+                                <input type="hidden" name="setIndex" value="@set.Index" />
+                                <div class="col-md-3">
+                                    <input type="number" class="form-control form-control-sm" name="itemIndex" placeholder="物品ID" min="1" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg"></i> 加入本套装
+                                    </button>
+                                </div>
+                            </form>
+
+                            <form method="post" asp-page-handler="DeleteSet" onsubmit="return confirm('确定删除整个套装（属性一并删除，物品自动摘除）吗？');">
+                                <input type="hidden" name="setIndex" value="@set.Index" />
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-trash"></i> 删除整个套装
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+    <!-- 分页 -->
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <div class="text-muted-custom small">共 @Model.TotalCount 个套装，每页 @Model.PageSize 个</div>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Math.Max(1, Model.CurrentPage) ? "active" : "")">
+                        <a class="page-link" href="@Url.Page("/Sets", new { Keyword = Model.Keyword, ItemSearch = Model.ItemSearch, CurrentPage = i })">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    </div>
+
+<script>
+    // 属性下拉共用一份 Stat 列表，避免每个套装/每行都渲染上百个 option
+    (function () {
+        var STATS = @Html.Raw(Model.StatsJson);
+
+        document.querySelectorAll('select.stat-sel').forEach(function (sel) {
+            var cur = sel.getAttribute('data-cur');
+            if (!cur) cur = sel.getAttribute('data-default') || String(STATS.length ? STATS[0].v : 0);
+
+            STATS.forEach(function (s) {
+                var o = document.createElement('option');
+                o.value = s.v;
+                o.textContent = s.t;
+                if (String(s.v) === String(cur)) o.selected = true;
+                sel.appendChild(o);
+            });
+        });
+    })();
+
+    // 全选四种职业
+    window.checkAllClasses = function (setIndex) {
+        [1, 2, 4, 8].forEach(function (v) {
+            var box = document.getElementById('c' + v + '_' + setIndex);
+            if (box) box.checked = true;
+        });
+    };
+
+    // 所有 POST 表单自动带上当前筛选与展开参数，避免提交后丢参数被重定向回列表首页
+    (function () {
+        var params = new URLSearchParams(location.search);
+        var keys = ['Keyword', 'ItemSearch', 'CurrentPage', 'Open'];
+        document.querySelectorAll('form[method="post"]').forEach(function (f) {
+            keys.forEach(function (k) {
+                var v = params.get(k);
+                if (!v) return;
+                if (f.querySelector('input[name="' + k + '"]')) return;
+                var i = document.createElement('input');
+                i.type = 'hidden'; i.name = k; i.value = v;
+                f.appendChild(i);
+            });
+        });
+
+        // 提交前记下滚动位置，重定向回来时恢复，避免“看起来回到列表首页”
+        document.querySelectorAll('form[method="post"]').forEach(function (f) {
+            f.addEventListener('submit', function () {
+                try { sessionStorage.setItem('setsScrollY', String(window.scrollY)); } catch (e) { }
+            });
+        });
+
+        // 回到页面：优先滚到本次操作的那个套装卡片（Open 参数），否则恢复上次滚动位置
+        var open = params.get('Open');
+        var target = null;
+        if (open) {
+            var idxInput = document.querySelector('input[name="setIndex"][value="' + open + '"]');
+            if (idxInput) target = idxInput.closest('.card') || idxInput.closest('.accordion-item') || idxInput.parentElement;
+        }
+        if (target) {
+            target.scrollIntoView({ block: 'center' });
+        } else {
+            try {
+                var y = sessionStorage.getItem('setsScrollY');
+                if (y) window.scrollTo(0, parseInt(y, 10));
+            } catch (e) { }
+        }
+    })();
+
+    // 调用全局“保存并生效”（写库 + 刷新客户端数据缓存），完成后刷新本页
+    window.saveAndReload = function () {
+        fetch('@Url.Page("/Save")', { method: 'POST' })
+            .then(function (r) { return r.text(); })
+            .then(function (t) {
+                var msg = t;
+                try { msg = JSON.parse(t).message; } catch (e) { }
+                alert(msg);
+                // 只有点“保存并生效”才回到套装列表首页（加属性、改属性改成停在原套装面板）
+                location.href = '@Url.Page("/Sets")';
+            })
+            .catch(function (e) { alert('保存失败：' + e); });
+    };
+</script>
+

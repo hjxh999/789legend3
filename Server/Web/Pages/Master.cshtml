@@ -1,0 +1,135 @@
+@page
+@model MasterModel
+@{
+    ViewData["Title"] = "师徒系统";
+    ViewData["ActivePage"] = "Master";
+}
+
+<div class="row mb-4">
+    <div class="col-12">
+        <h4 class="mb-0"><i class="bi bi-people-fill"></i> 师徒系统</h4>
+        <small class="text-muted">拜师收徒规则设置，以及按师傅名查询名下徒弟</small>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-@Model.MessageType alert-dismissible fade show" role="alert">
+        <i class="bi @(Model.MessageType == "success" ? "bi-check-circle" : Model.MessageType == "warning" ? "bi-exclamation-triangle" : "bi-x-circle")"></i>
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (Model.Section == null)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-shield-exclamation"></i> 权限不足或找不到师徒配置分组
+    </div>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <i class="bi bi-sliders me-1"></i>
+                <strong>师徒设置</strong>
+                <small class="text-muted ms-2">保存后写入 Server.ini，即时生效，无需重启</small>
+            </div>
+            <span class="badge bg-danger">需要 SuperAdmin 权限</span>
+        </div>
+        <form method="post" asp-page-handler="Save">
+            <div class="card-body">
+                <div class="row g-3">
+                    @foreach (var item in Model.Section.Items)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <div class="p-2 border rounded h-100">
+                                <label class="form-label mb-1"><strong>@item.DisplayName</strong></label>
+                                <small class="text-muted d-block mb-2">@item.Description</small>
+                                @if (item.ValueType == typeof(bool))
+                                {
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="config_@item.Key" value="true"
+                                               @(item.Value is bool b && b ? "checked" : "") />
+                                    </div>
+                                }
+                                else if (item.ValueType == typeof(int) || item.ValueType == typeof(decimal))
+                                {
+                                    <input class="form-control form-control-sm" type="number" name="config_@item.Key" value="@item.Value" />
+                                }
+                                else
+                                {
+                                    <input class="form-control form-control-sm" type="text" name="config_@item.Key" value="@item.Value" />
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="card-footer text-end">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save"></i> 保存师徒设置</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-search me-1"></i>
+            <strong>按师傅名查询名下徒弟</strong>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end mb-3">
+                <div class="col-md-4">
+                    <label class="form-label mb-1">师傅角色名</label>
+                    <input class="form-control form-control-sm" name="MasterName" value="@Model.MasterName" placeholder="输入师傅的角色名" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-search"></i> 查询</button>
+                </div>
+            </form>
+
+            @if (string.IsNullOrWhiteSpace(Model.MasterName))
+            {
+                <div class="text-muted small">输入师傅角色名后点击查询，可看到其名下所有徒弟、等级、转生与已选师徒技能。</div>
+            }
+            else if (Model.Pupils.Count == 0)
+            {
+                <div class="alert alert-secondary mb-0">没有查到「@Model.MasterName」名下的徒弟。</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>徒弟</th>
+                                <th>等级</th>
+                                <th>转生</th>
+                                <th>职业</th>
+                                <th>声望</th>
+                                <th>专属师徒技能</th>
+                                <th>最近登录</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.Pupils)
+                            {
+                                <tr>
+                                    <td><strong>@p.Name</strong></td>
+                                    <td>@p.Level</td>
+                                    <td>@p.Rebirth</td>
+                                    <td>@p.ClassName</td>
+                                    <td>@p.ShengWang</td>
+                                    <td>@(p.SkillSet ? p.Skills : "未选择")</td>
+                                    <td class="text-muted small">@p.LastLogin.ToString("yyyy-MM-dd HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-muted small mt-2">共 @Model.Pupils.Count 名徒弟（一个师傅默认最多 5 名，可在上方设置里调整）</div>
+            }
+        </div>
+    </div>
+}

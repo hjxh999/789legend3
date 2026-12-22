@@ -1,0 +1,95 @@
+@page
+@model AuditModel
+@{
+    ViewData["Title"] = "操作审计";
+    ViewData["ActivePage"] = "Audit";
+}
+
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">操作审计</h4>
+            <small class="text-muted-custom">
+                显示 @Model.Records.Count 条 · 扫描 @Model.ScannedLines 行 · 日志 @Model.FileSizeText
+            </small>
+        </div>
+        <form method="get" class="d-flex gap-2 flex-wrap">
+            <input type="text" name="keyword" class="form-control" placeholder="搜账户 / 动作 / IP / 对象..."
+                   value="@Model.Keyword" style="min-width: 240px;" />
+            <select name="take" class="form-select" style="width: auto;">
+                <option value="100" selected="@(Model.Take == 100)">最近 100 条</option>
+                <option value="200" selected="@(Model.Take == 200)">最近 200 条</option>
+                <option value="500" selected="@(Model.Take == 500)">最近 500 条</option>
+                <option value="1000" selected="@(Model.Take == 1000)">最近 1000 条</option>
+            </select>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search"></i> 查询
+            </button>
+            <a href="/Audit" class="btn btn-outline-secondary" title="清空条件">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </form>
+    </div>
+</div>
+
+<div class="card table-scrollable-card">
+    <div class="card-body p-0">
+        @if (Model.Records.Count == 0)
+        {
+            <div class="p-5 text-center text-muted-custom">
+                <i class="bi bi-journal-text d-block mb-2" style="font-size: 2rem;"></i>
+                <div>没有匹配的审计记录。</div>
+                <div class="small mt-1">后台的封禁、改元宝、改权限、重置密码、踢人、保存生效等操作会写在这里。</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive-wrapper">
+                <table class="table table-hover table-sm mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th style="width: 148px;">时间</th>
+                            <th>操作人</th>
+                            <th style="width: 118px;">IP</th>
+                            <th style="width: 150px;">动作</th>
+                            <th>对象</th>
+                            <th>详情</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var record in Model.Records)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@record.Time</td>
+                                <td class="text-nowrap">@record.User</td>
+                                <td class="text-nowrap text-muted">@record.Ip</td>
+                                <td><span class="badge bg-secondary">@record.Action</span></td>
+                                <td>@record.Target</td>
+                                <td class="text-muted">@record.Detail</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-body py-3">
+        <div class="small text-muted-custom">
+            <div>
+                <i class="bi bi-info-circle me-1"></i>
+                审计直接追加到服务端文件 <code>@Model.LogPath</code>，每行一条 JSON。<strong>不写数据库</strong>，所以不会影响「保存并生效」的落库，也不会因为库写失败丢记录。
+            </div>
+            <div class="mt-1">
+                <i class="bi bi-shield-lock me-1"></i>
+                重置密码只记「随机生成 / 手工指定」，不记录密码明文。
+            </div>
+            <div class="mt-1">
+                <i class="bi bi-hdd me-1"></i>
+                日志随容器挂载保留在 NAS 的 <code>datas/Logs/AdminAudit.log</code>，可直接下载，也可按需手动清理。
+            </div>
+        </div>
+    </div>
+</div>

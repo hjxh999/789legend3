@@ -1,0 +1,1802 @@
+@page
+@model ItemsModel
+@{
+    ViewData["Title"] = "物品管理";
+    ViewData["ActivePage"] = "Items";
+}
+
+<!-- 粘性操作栏 -->
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">物品管理</h4>
+            <small class="text-muted-custom">查看物品列表、新建物品、给予玩家物品</small>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="createItem()">
+            <i class="bi bi-plus-lg"></i> 新建物品
+        </button>
+    </div>
+</div>
+
+<!-- Search and Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">搜索物品</label>
+                <input type="text" class="form-control" name="Keyword" value="@Model.Keyword" placeholder="物品名称或ID">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">物品类型</label>
+                <select class="form-select" name="ItemType">
+                    <option value="">全部类型</option>
+                    <option value="Nothing" selected="@(Model.ItemType == "Nothing")">Nothing (无)</option>
+                    <option value="Consumable" selected="@(Model.ItemType == "Consumable")">Consumable (消耗品)</option>
+                    <option value="Weapon" selected="@(Model.ItemType == "Weapon")">Weapon (武器)</option>
+                    <option value="Armour" selected="@(Model.ItemType == "Armour")">Armour (盔甲)</option>
+                    <option value="Torch" selected="@(Model.ItemType == "Torch")">Torch (火炬)</option>
+                    <option value="Helmet" selected="@(Model.ItemType == "Helmet")">Helmet (头盔)</option>
+                    <option value="Necklace" selected="@(Model.ItemType == "Necklace")">Necklace (项链)</option>
+                    <option value="Bracelet" selected="@(Model.ItemType == "Bracelet")">Bracelet (手镯)</option>
+                    <option value="Ring" selected="@(Model.ItemType == "Ring")">Ring (戒指)</option>
+                    <option value="Shoes" selected="@(Model.ItemType == "Shoes")">Shoes (鞋)</option>
+                    <option value="Poison" selected="@(Model.ItemType == "Poison")">Poison (毒)</option>
+                    <option value="Amulet" selected="@(Model.ItemType == "Amulet")">Amulet (护身符)</option>
+                    <option value="Meat" selected="@(Model.ItemType == "Meat")">Meat (肉)</option>
+                    <option value="Ore" selected="@(Model.ItemType == "Ore")">Ore (矿)</option>
+                    <option value="Book" selected="@(Model.ItemType == "Book")">Book (书)</option>
+                    <option value="Scroll" selected="@(Model.ItemType == "Scroll")">Scroll (卷轴)</option>
+                    <option value="DarkStone" selected="@(Model.ItemType == "DarkStone")">DarkStone (暗石)</option>
+                    <option value="RefineSpecial" selected="@(Model.ItemType == "RefineSpecial")">RefineSpecial (特殊精炼)</option>
+                    <option value="HorseArmour" selected="@(Model.ItemType == "HorseArmour")">HorseArmour (马甲)</option>
+                    <option value="Flower" selected="@(Model.ItemType == "Flower")">Flower (鲜花)</option>
+                    <option value="CompanionFood" selected="@(Model.ItemType == "CompanionFood")">CompanionFood (伙伴食物)</option>
+                    <option value="CompanionBag" selected="@(Model.ItemType == "CompanionBag")">CompanionBag (伙伴背包)</option>
+                    <option value="CompanionHead" selected="@(Model.ItemType == "CompanionHead")">CompanionHead (伙伴头盔)</option>
+                    <option value="CompanionBack" selected="@(Model.ItemType == "CompanionBack")">CompanionBack (伙伴背甲)</option>
+                    <option value="System" selected="@(Model.ItemType == "System")">System (系统)</option>
+                    <option value="ItemPart" selected="@(Model.ItemType == "ItemPart")">ItemPart (套装组件)</option>
+                    <option value="Emblem" selected="@(Model.ItemType == "Emblem")">Emblem (徽章)</option>
+                    <option value="Shield" selected="@(Model.ItemType == "Shield")">Shield (盾牌)</option>
+                    <option value="Fabao" selected="@(Model.ItemType == "Fabao")">Fabao (法宝)</option>
+                    <option value="GemJin" selected="@(Model.ItemType == "GemJin")">GemJin (金宝石)</option>
+                    <option value="GemMu" selected="@(Model.ItemType == "GemMu")">GemMu (木宝石)</option>
+                    <option value="GemShui" selected="@(Model.ItemType == "GemShui")">GemShui (水宝石)</option>
+                    <option value="GemHuo" selected="@(Model.ItemType == "GemHuo")">GemHuo (火宝石)</option>
+                    <option value="GemTu" selected="@(Model.ItemType == "GemTu")">GemTu (土宝石)</option>
+                    <option value="Wing" selected="@(Model.ItemType == "Wing")">Wing (翅膀)</option>
+                    <option value="Zuolian" selected="@(Model.ItemType == "Zuolian")">Zuolian (座莲)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">排序方式</label>
+                <select class="form-select" name="SortBy">
+                    <option value="">默认排序</option>
+                    <option value="price" selected="@(Model.SortBy == "price")">按价格</option>
+                    <option value="name" selected="@(Model.SortBy == "name")">按名称</option>
+                    <option value="level" selected="@(Model.SortBy == "level")">按需求数值</option>
+                    <option value="index" selected="@(Model.SortBy == "index")">按ID</option>
+                    <option value="rarity" selected="@(Model.SortBy == "rarity")">按品质</option>
+                    <option value="stacksize" selected="@(Model.SortBy == "stacksize")">按堆叠数</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">排序顺序</label>
+                <select class="form-select" name="SortOrder">
+                    <option value="asc" selected="@(Model.SortOrder != "desc")">升序 ↑</option>
+                    <option value="desc" selected="@(Model.SortOrder == "desc")">降序 ↓</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label mb-2">稀有度筛选（可多选）</label>
+                <div class="d-flex flex-wrap gap-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="ShowSuperior" value="true"
+                               id="showSuperior" checked="@Model.ShowSuperior">
+                        <label class="form-check-label" for="showSuperior">
+                            显示高级物品 <span class="rarity-hint">(Superior)</span>
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="ShowElite" value="true"
+                               id="showElite" checked="@Model.ShowElite">
+                        <label class="form-check-label" for="showElite">
+                            显示稀世物品 <span class="rarity-hint">(Elite)</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-hint">两个都勾选时，同时显示高级物品与稀世物品；都不勾则显示全部品质。</div>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search"></i> 搜索
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Give Item Form -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-gift"></i> 给予物品
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="GiveItem" id="giveItemForm" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">玩家名称</label>
+                <input type="text" class="form-control" name="playerName" id="givePlayerName" required placeholder="在线玩家名称">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">物品ID</label>
+                <input type="number" class="form-control" name="itemIndex" id="giveItemIndex" required placeholder="物品索引">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">数量</label>
+                <input type="number" class="form-control" name="count" value="1" min="1" max="9999999">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-plus-circle"></i> 给予
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Items Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-box-seam"></i> 物品列表</span>
+        <span class="badge bg-primary" id="itemsTotalCount">共 @Model.TotalCount 件</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="sortable-header" onclick="sortBy('index')" style="cursor:pointer" title="点击排序">
+                            ID @Html.Raw(GetSortIcon("index"))
+                        </th>
+                        <th class="sortable-header" onclick="sortBy('name')" style="cursor:pointer" title="点击排序">
+                            名称 @Html.Raw(GetSortIcon("name"))
+                        </th>
+                        <th>类型</th>
+                        <th class="sortable-header" onclick="sortBy('level')" style="cursor:pointer" title="点击排序">
+                            需求条件 @Html.Raw(GetSortIcon("level"))
+                        </th>
+                        <th class="sortable-header" onclick="sortBy('price')" style="cursor:pointer" title="点击排序">
+                            价格 @Html.Raw(GetSortIcon("price"))
+                        </th>
+                        <th class="sortable-header" onclick="sortBy('stacksize')" style="cursor:pointer" title="点击排序">
+                            堆叠 @Html.Raw(GetSortIcon("stacksize"))
+                        </th>
+                        <th class="sortable-header" onclick="sortBy('rarity')" style="cursor:pointer" title="点击排序">
+                            品质 @Html.Raw(GetSortIcon("rarity"))
+                        </th>
+                        <th>出售比例</th>
+                        <th>套装</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="itemsTableBody">
+                    @if (Model.Items.Any())
+                    {
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr data-item-index="@item.Index">
+                                <td><code>@item.Index</code></td>
+                                <td>
+                                    <strong class="@GetRarityClass(item.Rarity)">@item.ItemName</strong>
+                                </td>
+                                <td><span class="badge bg-secondary">@TypeLabel(item.ItemType)</span></td>
+                                <td>@ReqLabel(item.RequiredType, item.RequiredAmount)</td>
+                                <td>@item.Price.ToString("N0")</td>
+                                <td>@item.StackSize</td>
+                                <td><span class="badge @GetRarityBadgeClass(item.Rarity)">@RarityLabel(item.Rarity)</span></td>
+                                <td>@item.SellRatePct.ToString("0.#")%</td>
+                                <td>@(string.IsNullOrEmpty(item.SetName) ? "-" : item.SetName)</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary"
+                                                onclick="editItem(@item.Index)"
+                                                title="编辑">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-success"
+                                                onclick="openGiveModal(this)"
+                                                title="给予">
+                                            <i class="bi bi-gift"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning"
+                                                onclick="openItemDropModal(this)"
+                                                title="设置这个物品由哪些怪爆出">
+                                            <i class="bi bi-broadcast"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox display-6"></i>
+                                <p class="mb-0 mt-2">没有找到物品</p>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer">
+            <nav>
+                <ul class="pagination pagination-sm mb-0 justify-content-center">
+                    @* 首页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="@GetPageUrl(1)" title="首页">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </a>
+                    </li>
+                    @* 上一页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="@GetPageUrl(Model.CurrentPage - 1)" title="上一页">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    @* 第一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage > 3)
+                    {
+                        <li class="page-item">
+                            <a class="page-link" href="@GetPageUrl(1)">1</a>
+                        </li>
+                        @if (Model.CurrentPage > 4)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                    }
+                    @* 当前页前后各2页 *@
+                    @for (int i = Math.Max(1, Model.CurrentPage - 2); i <= Math.Min(Model.TotalPages, Model.CurrentPage + 2); i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" href="@GetPageUrl(i)">@i</a>
+                        </li>
+                    }
+                    @* 最后一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage < Model.TotalPages - 2)
+                    {
+                        @if (Model.CurrentPage < Model.TotalPages - 3)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                        <li class="page-item">
+                            <a class="page-link" href="@GetPageUrl(Model.TotalPages)">@Model.TotalPages</a>
+                        </li>
+                    }
+                    @* 下一页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="@GetPageUrl(Model.CurrentPage + 1)" title="下一页">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                    @* 末页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="@GetPageUrl(Model.TotalPages)" title="末页">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="text-center mt-2">
+                    <small class="text-muted">第 @Model.CurrentPage / @Model.TotalPages 页</small>
+                </div>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Give Modal (行内给予，不用滚回顶部) -->
+<div class="modal fade" id="giveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-gift"></i> 给予物品</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="giveModalForm">
+                <div class="modal-body">
+                    <div class="mb-3 p-2 rounded bg-body-secondary d-flex align-items-center gap-2">
+                        <code id="giveModalItemId">-</code>
+                        <strong id="giveModalItemName">-</strong>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">玩家名称</label>
+                        <input type="text" class="form-control" name="playerName" id="giveModalPlayerName"
+                               required placeholder="在线玩家名称" list="onlinePlayerList">
+                        <datalist id="onlinePlayerList"></datalist>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">数量</label>
+                        <input type="number" class="form-control" name="count" id="giveModalCount"
+                               value="1" min="1" max="9999999">
+                    </div>
+                    <input type="hidden" name="itemIndex" id="giveModalItemIndex">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-send"></i> 确定给予
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3.0.0.87 掉落配置（物品侧）：这个物品由哪些怪爆出 -->
+<div class="modal fade" id="itemDropModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="bi bi-broadcast"></i> 爆出设置 — <span id="itemDropTitle">-</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info py-2 mb-3">
+                    <small>
+                        <i class="bi bi-info-circle"></i>
+                        这里的「爆率」是分母：填 <b>120</b> 表示 1/120。掉落时会再乘服务端全局掉落倍率。
+                        <b>节日活动专属</b>勾上后，只有节日活动期间刷出的活动怪才掉这件。<b>仅部件</b>勾上则该物品按部件掉。
+                        改完请点右上角「保存并生效」写库。
+                    </small>
+                </div>
+
+                <!-- 搜索添加怪物 -->
+                <div class="card mb-3">
+                    <div class="card-header py-2"><i class="bi bi-plus-circle"></i> 添加爆出怪物（输入名字里任意 1~几个字即可搜索）</div>
+                    <div class="card-body py-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label mb-1 small">搜怪物</label>
+                                <input type="text" class="form-control form-control-sm" id="dropMonsterSearch"
+                                       placeholder="例：金牛 / 火影 / 守护神" autocomplete="off">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label mb-1 small">匹配结果（点一行选中）</label>
+                                <select class="form-select form-select-sm" id="dropMonsterResults" size="1"></select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label mb-1 small">爆率 1/</label>
+                                <input type="number" class="form-control form-control-sm" id="dropNewChance" style="min-width:150px;" value="120" min="1" max="9999999">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1 small">数量</label>
+                                <input type="number" class="form-control form-control-sm" id="dropNewAmount" value="1" min="1" max="9999999">
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-success btn-sm w-100" onclick="addItemDrop()">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-check form-check-inline mt-2">
+                            <input class="form-check-input" type="checkbox" id="dropNewPartOnly">
+                            <label class="form-check-label small" for="dropNewPartOnly">仅部件</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" id="dropNewEaster">
+                            <label class="form-check-label small" for="dropNewEaster">节日活动专属</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <label class="form-check-label small me-1" for="dropNewSet">掉落组</label>
+                            <input type="number" class="form-control form-control-sm d-inline-block" id="dropNewSet"
+                                   value="0" min="0" max="999" style="width:80px;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 批量调整爆率 -->
+                <div class="card mb-3 border-primary">
+                    <div class="card-header py-2 bg-primary text-white"><i class="bi bi-calculator"></i> 批量调整爆率（对当前物品的全部记录生效，点一次执行一次）</div>
+                    <div class="card-body py-3">
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-3">
+                                <label class="form-label mb-1 small">整体倍率（可小数）</label>
+                                <input type="number" class="form-control form-control-sm" id="dropScaleAll" value="1.5" step="0.01" min="0.01">
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-primary btn-sm w-100" onclick="scaleItemDropsAll()">
+                                    <i class="bi bi-x-lg"></i> 全部 × 倍率 并执行
+                                </button>
+                            </div>
+                            <div class="col-md-6">
+                                <span class="small text-muted">爆率填的是分母：倍数 &gt; 1 变得更稀有，&lt; 1 变得更常见。结果四舍五入取整，最小 1。</span>
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label mb-1 small">普通怪 ×</label>
+                                <input type="number" class="form-control form-control-sm" id="dropScaleNormal" value="1" step="0.01" min="0">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1 small">精英怪（小BOSS）×</label>
+                                <input type="number" class="form-control form-control-sm" id="dropScaleElite" value="1" step="0.01" min="0">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1 small">大BOSS ×</label>
+                                <input type="number" class="form-control form-control-sm" id="dropScaleBoss" value="1" step="0.01" min="0">
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100" onclick="scaleItemDropsByTier()">
+                                    <i class="bi bi-layers"></i> 按键位各乘一次并执行
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="small text-muted">某档填 0 表示该档不动。</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 现有爆出列表 -->
+                <table class="table table-sm table-hover align-middle" style="table-layout: fixed; width: 100%;">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width:70px;">怪ID</th>
+                            <th>怪物名称</th>
+                            <th style="width:70px;">等级</th>
+                            <th style="width:70px;">BOSS</th>
+                            <th style="width:100px;">档位</th>
+                            <th style="width:160px;">爆率 1/</th>
+                            <th style="width:120px;">数量</th>
+                            <th style="width:110px;">掉落组</th>
+                            <th style="width:90px;">仅部件</th>
+                            <th style="width:120px;">节日专属</th>
+                            <th style="width:130px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemDropBody">
+                        <tr><td colspan="11" class="text-center text-muted py-3">加载中…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <span class="me-auto small text-muted" id="itemDropHint">-</span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Item Modal (Create/Edit) -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="itemModalTitle"><i class="bi bi-box-seam"></i> 新建物品</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="itemForm">
+                <div class="modal-body">
+                    <input type="hidden" name="itemIndex" id="editItemIndex">
+
+                    <!-- Basic Info -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-info-circle"></i> 基本信息</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label">物品名称 *</label>
+                            <input type="text" class="form-control" name="itemName" id="editItemName" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">物品类型</label>
+                            <select class="form-select" name="itemType" id="editItemType">
+                                <option value="0">Nothing (无)</option>
+                                <option value="1">Consumable (消耗品)</option>
+                                <option value="2">Weapon (武器)</option>
+                                <option value="3">Armour (盔甲)</option>
+                                <option value="4">Torch (火炬)</option>
+                                <option value="5">Helmet (头盔)</option>
+                                <option value="6">Necklace (项链)</option>
+                                <option value="7">Bracelet (手镯)</option>
+                                <option value="8">Ring (戒指)</option>
+                                <option value="9">Shoes (鞋)</option>
+                                <option value="10">Poison (毒)</option>
+                                <option value="11">Amulet (护身符)</option>
+                                <option value="12">Meat (肉)</option>
+                                <option value="13">Ore (矿)</option>
+                                <option value="14">Book (书)</option>
+                                <option value="15">Scroll (卷轴)</option>
+                                <option value="16">DarkStone (暗石)</option>
+                                <option value="17">RefineSpecial (特殊精炼)</option>
+                                <option value="18">HorseArmour (马甲)</option>
+                                <option value="19">Flower (鲜花)</option>
+                                <option value="20">CompanionFood (伙伴食物)</option>
+                                <option value="21">CompanionBag (伙伴背包)</option>
+                                <option value="22">CompanionHead (伙伴头盔)</option>
+                                <option value="23">CompanionBack (伙伴背甲)</option>
+                                <option value="24">System (系统)</option>
+                                <option value="25">ItemPart (套装组件)</option>
+                                <option value="26">Emblem (徽章)</option>
+                                <option value="27">Shield (盾牌)</option>
+                                <option value="28">Fabao (法宝)</option>
+                                <option value="29">GemJin (金宝石/器魄·金)</option>
+                                <option value="30">GemMu (木宝石/器魄·木)</option>
+                                <option value="31">GemShui (水宝石/器魄·水)</option>
+                                <option value="32">GemHuo (火宝石/器魄·火)</option>
+                                <option value="33">GemTu (土宝石/器魄·土)</option>
+                                <option value="34">Wing (翅膀)</option>
+                                <option value="35">Zuolian (座莲)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">品质</label>
+                            <select class="form-select" name="rarity" id="editRarity">
+                                <option value="0">Common (普通)</option>
+                                <option value="1">Superior (优秀)</option>
+                                <option value="2">Elite (精英)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label">需求类型</label>
+                            <select class="form-select" name="requiredType" id="editRequiredType">
+                                <option value="0">Level (等级)</option>
+                                <option value="1">MaxLevel (最高等级)</option>
+                                <option value="2">AC (物防)</option>
+                                <option value="3">MR (魔防)</option>
+                                <option value="4">DC (攻击)</option>
+                                <option value="5">MC (魔法)</option>
+                                <option value="6">SC (道术)</option>
+                                <option value="7">Health (体力)</option>
+                                <option value="8">Mana (魔法值)</option>
+                                <option value="9">Accuracy (准确)</option>
+                                <option value="10">Agility (敏捷)</option>
+                                <option value="11">CompanionLevel (伙伴等级)</option>
+                                <option value="12">MaxCompanionLevel (伙伴最高等级)</option>
+                                <option value="13">RebirthLevel (转生等级)</option>
+                                <option value="14">MaxRebirthLevel (最高转生)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">需求数值（转生填转数，如 4 表示 ≥4 转）</label>
+                            <input type="number" class="form-control" name="requiredAmount" id="editRequiredAmount" min="0" max="9999999" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">职业限制</label>
+                            <select class="form-select" name="requiredClass" id="editRequiredClass">
+                                <option value="0">None (未限定·谁都不可用)</option>
+                                <option value="1">Warrior (战士)</option>
+                                <option value="2">Wizard (法师)</option>
+                                <option value="4">Taoist (道士)</option>
+                                <option value="8">Assassin (刺客)</option>
+                                <option value="3">战+法</option>
+                                <option value="5">战+道</option>
+                                <option value="6">法+道</option>
+                                <option value="9">战+刺</option>
+                                <option value="7">战法道 (WarWizTao)</option>
+                                <option value="15">All (全职业含刺客)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">性别限制</label>
+                            <select class="form-select" name="requiredGender" id="editRequiredGender">
+                                <option value="3">None (无限制)</option>
+                                <option value="1">Male (男)</option>
+                                <option value="2">Female (女)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-bar-chart"></i> 属性</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">形状 (Shape)</label>
+                            <input type="number" class="form-control" name="shape" id="editShape" min="0" max="9999999" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">图像 (Image)</label>
+                            <input type="number" class="form-control" name="image" id="editImage" min="0" max="9999999" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">耐久度</label>
+                            <input type="number" class="form-control" name="durability" id="editDurability" min="0" max="9999999" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">重量</label>
+                            <input type="number" class="form-control" name="weight" id="editWeight" min="0" max="9999999" value="0">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">价格</label>
+                            <input type="number" class="form-control" name="price" id="editPrice" min="0" max="9999999" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">堆叠数量</label>
+                            <input type="number" class="form-control" name="stackSize" id="editStackSize" min="1" max="9999999" value="1">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">特殊效果</label>
+                            <input type="number" class="form-control" name="effect" id="editEffect" min="0" max="9999999" value="0" title="ItemEffect枚举值">
+                        </div>
+                    </div>
+
+                    <!-- 2.2.2 价格与出售 / 使用限制 / 掉落 / 套装 -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-tag"></i> 价格与出售</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">出售比例（%）</label>
+                            <input type="number" class="form-control" name="sellRatePct" id="editSellRatePct" min="0" max="1000" step="1" value="100">
+                            <small class="text-muted">0=不可出售；商店售价按此比例折算，老物品数值不变</small>
+                        </div>
+                        <div class="col-md-4 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canSell" id="editCanSell" value="true" checked>
+                            <label class="form-check-label" for="editCanSell">可出售给商店</label>
+                        </div>
+                        <div class="col-md-4 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canRepair" id="editCanRepair" value="true" checked>
+                            <label class="form-check-label" for="editCanRepair">可修理</label>
+                        </div>
+                    </div>
+
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-lock"></i> 使用限制</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canStore" id="editCanStore" value="true" checked>
+                            <label class="form-check-label" for="editCanStore">可存入仓库</label>
+                        </div>
+                        <div class="col-md-3 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canTrade" id="editCanTrade" value="true" checked>
+                            <label class="form-check-label" for="editCanTrade">可交易</label>
+                        </div>
+                        <div class="col-md-3 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canDrop" id="editCanDrop" value="true" checked>
+                            <label class="form-check-label" for="editCanDrop">可丢弃</label>
+                        </div>
+                        <div class="col-md-3 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canAutoPot" id="editCanAutoPot" value="true" checked>
+                            <label class="form-check-label" for="editCanAutoPot">可被自动喝药取用</label>
+                        </div>
+                    </div>
+
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-skull"></i> 掉落与套装</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="canDeathDrop" id="editCanDeathDrop" value="true">
+                            <label class="form-check-label" for="editCanDeathDrop">真人死亡可掉落（仅对真人生效）</label>
+                        </div>
+                        <div class="col-md-4 form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" name="allowMonsterDrop" id="editAllowMonsterDrop" value="true" checked>
+                            <label class="form-check-label" for="editAllowMonsterDrop">允许怪物掉落</label>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">所属套装</label>
+                            <select class="form-select" name="setIndex" id="editSetIndex">
+                                <option value="0">无套装</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 装备属性编辑区域 -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-shield-fill"></i> 装备属性</h6>
+                    <input type="hidden" name="stats" id="editStats">
+
+                    <!-- 常用属性快捷输入 -->
+                    <!-- 基础防御 -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-12">
+                            <div class="card border-secondary">
+                                <div class="card-header py-1 bg-secondary text-white small">
+                                    <i class="bi bi-shield"></i> 基础防御
+                                </div>
+                                <div class="card-body py-2">
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label small mb-1">物防 (AC)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control stat-input" data-stat="4" id="statMinAC" placeholder="最小">
+                                                <span class="input-group-text">-</span>
+                                                <input type="number" class="form-control stat-input" data-stat="5" id="statMaxAC" placeholder="最大">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small mb-1">魔防 (MR)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control stat-input" data-stat="6" id="statMinMR" placeholder="最小">
+                                                <span class="input-group-text">-</span>
+                                                <input type="number" class="form-control stat-input" data-stat="7" id="statMaxMR" placeholder="最大">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 攻击力 -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-12">
+                            <div class="card border-danger">
+                                <div class="card-header py-1 bg-danger text-white small">
+                                    <i class="bi bi-lightning"></i> 攻击力
+                                </div>
+                                <div class="card-body py-2">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">攻击 (DC)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control stat-input" data-stat="8" id="statMinDC" placeholder="最小">
+                                                <span class="input-group-text">-</span>
+                                                <input type="number" class="form-control stat-input" data-stat="9" id="statMaxDC" placeholder="最大">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">魔法 (MC)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control stat-input" data-stat="10" id="statMinMC" placeholder="最小">
+                                                <span class="input-group-text">-</span>
+                                                <input type="number" class="form-control stat-input" data-stat="11" id="statMaxMC" placeholder="最大">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">道术 (SC)</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control stat-input" data-stat="12" id="statMinSC" placeholder="最小">
+                                                <span class="input-group-text">-</span>
+                                                <input type="number" class="form-control stat-input" data-stat="13" id="statMaxSC" placeholder="最大">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 基础属性 -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-12">
+                            <div class="card border-info">
+                                <div class="card-header py-1 bg-info text-white small">
+                                    <i class="bi bi-heart"></i> 基础属性
+                                </div>
+                                <div class="card-body py-2">
+                                    <div class="row g-2">
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">生命</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="2" id="statHealth" placeholder="0">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">魔法</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="3" id="statMana" placeholder="0">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">准确</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="14" id="statAccuracy" placeholder="0">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">敏捷</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="15" id="statAgility" placeholder="0">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">攻速</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="16" id="statAttackSpeed" placeholder="0">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">幸运</label>
+                                            <input type="number" class="form-control form-control-sm stat-input" data-stat="19" id="statLuck" placeholder="0">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 其他属性（可折叠） -->
+                    <div class="accordion mb-3" id="advancedStatsAccordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#advancedStatsCollapse">
+                                    <i class="bi bi-gear me-2"></i> 其他属性
+                                    <span class="badge bg-secondary ms-2" id="advancedStatsCount">0</span>
+                                </button>
+                            </h2>
+                            <div id="advancedStatsCollapse" class="accordion-collapse collapse" data-bs-parent="#advancedStatsAccordion">
+                                <div class="accordion-body p-2">
+                                    <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                        <table class="table table-sm table-bordered mb-2">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 50%;">属性类型</th>
+                                                    <th style="width: 30%;">数值</th>
+                                                    <th style="width: 20%;">操作</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="advancedStatsList">
+                                                <!-- 动态生成 -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <select class="form-select form-select-sm" id="newStatType" style="flex: 1;">
+                                            <option value="">-- 选择属性 --</option>
+                                        </select>
+                                        <input type="number" class="form-control form-control-sm" id="newStatValue" placeholder="数值" style="width: 100px;">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addAdvancedStat()">
+                                            <i class="bi bi-plus"></i> 添加
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <span class="text-muted me-auto"><i class="bi bi-exclamation-triangle"></i> 需要 SuperAdmin 权限</span>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@functions {
+    string GetRarityClass(string rarity)
+    {
+        return rarity switch
+        {
+            "Common" => "item-rarity-common",
+            "Superior" => "item-rarity-superior",
+            "Elite" => "item-rarity-elite",
+            _ => ""
+        };
+    }
+
+    string TypeLabel(string t) => t switch
+    {
+        "Nothing" => "无 (Nothing)",
+        "Consumable" => "药水 (Consumable)",
+        "Weapon" => "武器 (Weapon)",
+        "Armour" => "盔甲 (Armour)",
+        "Torch" => "火炬 (Torch)",
+        "Helmet" => "头盔 (Helmet)",
+        "Necklace" => "项链 (Necklace)",
+        "Bracelet" => "手镯 (Bracelet)",
+        "Ring" => "戒指 (Ring)",
+        "Shoes" => "鞋 (Shoes)",
+        "Poison" => "毒 (Poison)",
+        "Amulet" => "护身符 (Amulet)",
+        "Meat" => "肉 (Meat)",
+        "Ore" => "矿 (Ore)",
+        "Book" => "书 (Book)",
+        "Scroll" => "卷轴 (Scroll)",
+        "DarkStone" => "暗石 (DarkStone)",
+        "RefineSpecial" => "特殊精炼 (RefineSpecial)",
+        "HorseArmour" => "马甲 (HorseArmour)",
+        "Flower" => "鲜花 (Flower)",
+        "CompanionFood" => "小伙伴食物 (CompanionFood)",
+        "CompanionBag" => "小伙伴背包 (CompanionBag)",
+        "CompanionHead" => "小伙伴头盔 (CompanionHead)",
+        "CompanionBack" => "小伙伴背甲 (CompanionBack)",
+        "System" => "系统 (System)",
+        "ItemPart" => "套装组件 (ItemPart)",
+        "Emblem" => "徽章 (Emblem)",
+        "Shield" => "盾牌 (Shield)",
+        "Fabao" => "法宝 (Fabao)",
+        "GemJin" => "金宝石 (GemJin)",
+        "GemMu" => "木宝石 (GemMu)",
+        "GemShui" => "水宝石 (GemShui)",
+        "GemHuo" => "火宝石 (GemHuo)",
+        "GemTu" => "土宝石 (GemTu)",
+        "Wing" => "翅膀 (Wing)",
+        "Zuolian" => "座莲 (Zuolian)",
+        _ => t
+    };
+
+    // 需求类型 + 数值合成一句，避免只显示一个裸数字（转生/等级/属性分不清）
+    string ReqLabel(string t, int amount)
+    {
+        if (string.IsNullOrEmpty(t) || t == "Level") return amount > 0 ? $"等级{amount}" : "无限制";
+        return t switch
+        {
+            "MaxLevel" => $"最高等级{amount}",
+            "AC" => $"物防{amount}",
+            "MR" => $"魔防{amount}",
+            "DC" => $"攻击{amount}",
+            "MC" => $"魔法{amount}",
+            "SC" => $"道术{amount}",
+            "Health" => $"体力{amount}",
+            "Mana" => $"魔法值{amount}",
+            "Accuracy" => $"准确{amount}",
+            "Agility" => $"敏捷{amount}",
+            "CompanionLevel" => $"伙伴等级{amount}",
+            "MaxCompanionLevel" => $"伙伴等级≤{amount}",
+            "RebirthLevel" => $"转生≥{amount}",
+            "MaxRebirthLevel" => $"转生≤{amount}",
+            _ => $"{t}{amount}"
+        };
+    }
+
+    string RarityLabel(string r) => r switch
+    {
+        "Common" => "普通 (Common)",
+        "Superior" => "优秀 (Superior)",
+        "Elite" => "精英 (Elite)",
+        _ => r
+    };
+
+    string GetRarityBadgeClass(string rarity)
+    {
+        return rarity switch
+        {
+            "Common" => "badge-rarity-common",
+            "Superior" => "badge-rarity-superior",
+            "Elite" => "badge-rarity-elite",
+            _ => "badge-rarity-common"
+        };
+    }
+
+    string GetSortIcon(string field)
+    {
+        if (Model.SortBy?.ToLower() != field.ToLower())
+            return "<i class=\"bi bi-arrow-down-up text-muted opacity-50\"></i>";
+
+        return Model.SortOrder == "desc"
+            ? "<i class=\"bi bi-sort-down text-warning\"></i>"
+            : "<i class=\"bi bi-sort-up text-warning\"></i>";
+    }
+
+    string GetPageUrl(int page)
+    {
+        return $"?Keyword={Model.Keyword}&ItemType={Model.ItemType}&ShowSuperior={Model.ShowSuperior}&ShowElite={Model.ShowElite}&SortBy={Model.SortBy}&SortOrder={Model.SortOrder}&CurrentPage={page}";
+    }
+}
+
+@section Scripts {
+<script>
+// 当前排序状态
+const currentSortBy = '@Model.SortBy';
+const currentSortOrder = '@Model.SortOrder';
+
+// 点击表头排序
+function sortBy(field) {
+    const params = new URLSearchParams(window.location.search);
+
+    // 如果点击同一列，切换排序方向
+    if (params.get('SortBy') === field) {
+        params.set('SortOrder', params.get('SortOrder') === 'desc' ? 'asc' : 'desc');
+    } else {
+        params.set('SortBy', field);
+        params.set('SortOrder', 'asc');
+    }
+
+    // 重置到第一页
+    params.set('CurrentPage', '1');
+
+    window.location.search = params.toString();
+}
+
+const rarityClassMap = {
+    Common: 'item-rarity-common',
+    Superior: 'item-rarity-superior',
+    Elite: 'item-rarity-elite'
+};
+
+const rarityBadgeClassMap = {
+    Common: 'badge-rarity-common',
+    Superior: 'badge-rarity-superior',
+    Elite: 'badge-rarity-elite'
+};
+
+const typeLabelMap = {
+    Nothing: '无 (Nothing)', Consumable: '药水 (Consumable)', Weapon: '武器 (Weapon)',
+    Armour: '盔甲 (Armour)', Torch: '火炬 (Torch)', Helmet: '头盔 (Helmet)',
+    Necklace: '项链 (Necklace)', Bracelet: '手镯 (Bracelet)', Ring: '戒指 (Ring)',
+    Shoes: '鞋 (Shoes)', Poison: '毒 (Poison)', Amulet: '护身符 (Amulet)', Meat: '肉 (Meat)',
+    Ore: '矿 (Ore)', Book: '书 (Book)', Scroll: '卷轴 (Scroll)', DarkStone: '暗石 (DarkStone)',
+    RefineSpecial: '特殊精炼 (RefineSpecial)', HorseArmour: '马甲 (HorseArmour)', Flower: '鲜花 (Flower)',
+    CompanionFood: '小伙伴食物 (CompanionFood)', CompanionBag: '小伙伴背包 (CompanionBag)',
+    CompanionHead: '小伙伴头盔 (CompanionHead)', CompanionBack: '小伙伴背甲 (CompanionBack)',
+    System: '系统 (System)', ItemPart: '套装组件 (ItemPart)', Emblem: '徽章 (Emblem)', Shield: '盾牌 (Shield)'
+};
+
+const rarityLabelMap = { Common: '普通 (Common)', Superior: '优秀 (Superior)', Elite: '精英 (Elite)' };
+
+function reqLabel(type, amount) {
+    const num = Number(amount || 0);
+    if (!type || type === 'Level') return num > 0 ? '等级' + num : '无限制';
+    const map = {
+        MaxLevel: '最高等级', AC: '物防', MR: '魔防', DC: '攻击', MC: '魔法', SC: '道术',
+        Health: '体力', Mana: '魔法值', Accuracy: '准确', Agility: '敏捷',
+        CompanionLevel: '伙伴等级', MaxCompanionLevel: '伙伴等级≤',
+        RebirthLevel: '转生≥', MaxRebirthLevel: '转生≤'
+    };
+    return (map[type] ? map[type] + num : escapeHtml(type) + num);
+}
+
+function labelOf(map, key) { return map[key] || escapeHtml(key); }
+
+function formatNumber(value) {
+    const num = Number(value || 0);
+    return Number.isFinite(num) ? num.toLocaleString() : '0';
+}
+
+function escapeHtml(value) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, (m) => map[m]);
+}
+
+function buildItemRow(item) {
+    const rarityClass = rarityClassMap[item.rarity] || '';
+    const rarityBadge = rarityBadgeClassMap[item.rarity] || 'bg-secondary';
+    const name = escapeHtml(item.itemName);
+    const itemType = labelOf(typeLabelMap, item.itemType);
+    const rarity = labelOf(rarityLabelMap, item.rarity);
+    return `<tr data-item-index="${item.index}">
+                <td><code>${item.index}</code></td>
+                <td><strong class="${rarityClass}">${name}</strong></td>
+                <td><span class="badge bg-secondary">${itemType}</span></td>
+                <td>${reqLabel(item.requiredType, item.requiredAmount)}</td>
+                <td>${formatNumber(item.price)}</td>
+                <td>${item.stackSize}</td>
+                <td><span class="badge ${rarityBadge}">${rarity}</span></td>
+                <td>${Number(item.sellRatePct || 0).toFixed(1)}%</td>
+                <td>${escapeHtml(item.setName || '-')}</td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-primary" onclick="editItem(${item.index})" title="编辑">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-success" onclick="openGiveModal(this)" title="给予">
+                            <i class="bi bi-gift"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+}
+
+function upsertItemRow(item, scrollY) {
+    if (!item) return;
+    const tbody = document.getElementById('itemsTableBody');
+    if (!tbody) return;
+
+    const y = (typeof scrollY === 'number') ? scrollY : window.scrollY;
+
+    const existing = tbody.querySelector(`[data-item-index="${item.index}"]`);
+    const rowHtml = buildItemRow(item);
+    if (existing) {
+        existing.outerHTML = rowHtml;
+    } else {
+        tbody.insertAdjacentHTML('afterbegin', rowHtml);
+        const badge = document.getElementById('itemsTotalCount');
+        if (badge) {
+            const match = badge.textContent.match(/共\s*(\d+)\s*件/);
+            if (match) {
+                const count = Math.max(0, parseInt(match[1], 10) + 1);
+                badge.textContent = `共 ${count} 件`;
+            }
+        }
+    }
+
+    // 保存后把视口钉回原位，列表不跳动
+    ScrollKeeper.to(y);
+}
+
+// ==================== 列表位置保持 ====================
+// 任何操作（编辑 / 给予 / 新建）完成后都停留在原来的滚动位置，不跳回顶部
+const ScrollKeeper = {
+    key: 'items-scroll:' + location.pathname + location.search,
+    save() {
+        try { sessionStorage.setItem(this.key, String(window.scrollY)); } catch (e) { }
+    },
+    restore() {
+        let saved = 0;
+        try { saved = parseInt(sessionStorage.getItem(this.key) || '0', 10) || 0; } catch (e) { }
+        if (saved > 0 && window.scrollY < 5) {
+            // 等表格布局完成再滚，避免高度还没撑开
+            requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, saved)));
+        }
+    },
+    hold() {
+        const y = window.scrollY;
+        requestAnimationFrame(() => window.scrollTo(0, y));
+        return y;
+    },
+    to(y) {
+        if (typeof y !== 'number' || !isFinite(y)) return;
+        const apply = () => window.scrollTo(0, y);
+        requestAnimationFrame(apply);
+        // 模态框关闭动画 / 焦点回位会再次改动视口，多钉几次
+        setTimeout(apply, 120);
+        setTimeout(apply, 320);
+        setTimeout(apply, 600);
+    }
+};
+window.addEventListener('scroll', (() => {
+    let t = null;
+    return () => {
+        if (t) return;
+        t = setTimeout(() => { t = null; ScrollKeeper.save(); }, 150);
+    };
+})(), { passive: true });
+
+// ============ 3.0.0.87 掉落配置（物品侧）============
+let curDropItemIndex = 0;
+let curDropItemName = '';
+let dropSearchTimer = null;
+
+function openItemDropModal(btn) {
+    const tr = btn.closest('tr');
+    const index = tr ? tr.dataset.itemIndex : '';
+    const nameCell = tr ? tr.querySelector('td:nth-child(2)') : null;
+    curDropItemIndex = parseInt(index, 10) || 0;
+    curDropItemName = nameCell ? nameCell.textContent.trim() : '';
+
+    document.getElementById('itemDropTitle').textContent = curDropItemName + ' [' + curDropItemIndex + ']';
+    document.getElementById('itemDropHint').textContent = '-';
+    document.getElementById('dropMonsterSearch').value = '';
+    document.getElementById('dropMonsterResults').innerHTML = '';
+    document.getElementById('itemDropBody').innerHTML =
+        '<tr><td colspan="11" class="text-center text-muted py-3">加载中…</td></tr>';
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('itemDropModal')).show();
+    loadItemDrops();
+}
+
+function loadItemDrops() {
+    const body = document.getElementById('itemDropBody');
+    fetch(`/Items?handler=ItemDrops&itemIndex=${curDropItemIndex}`, { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(res => {
+            if (!res || !res.success) {
+                body.innerHTML = '<tr><td colspan="11" class="text-center text-danger py-3">' + escapeHtml((res && res.message) || '加载失败') + '</td></tr>';
+                return;
+            }
+            const d = res.data;
+            const drops = d.drops || [];
+            document.getElementById('itemDropHint').textContent =
+                '共 ' + drops.length + ' 个怪会爆' + (d.blocked ? '（注意：该物品当前【禁止怪物掉落】，需在编辑里关掉）' : '');
+            if (drops.length === 0) {
+                body.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-3">还没有任何怪掉这个物品，用上方搜索添加。</td></tr>';
+                return;
+            }
+            body.innerHTML = drops.map(x => `
+                <tr data-monster-index="${x.monsterIndex}">
+                    <td><code>${x.monsterIndex}</code></td>
+                    <td>${escapeHtml(x.monsterName)}</td>
+                    <td>${x.monsterLevel}</td>
+                    <td>${x.isBoss ? '<span class="badge bg-danger">BOSS</span>' : ''}</td>
+                    <td>${x.tier === '大BOSS' ? '<span class="badge bg-danger">大BOSS</span>' : (x.tier === '精英怪' ? '<span class="badge bg-warning text-dark">精英(小BOSS)</span>' : '<span class="badge bg-secondary">普通怪</span>')}</td>
+                    <td><input type="number" class="form-control form-control-sm drop-chance" style="min-width:150px;" value="${x.chance}" min="1" onchange="saveItemDropRow(${x.monsterIndex})"></td>
+                    <td><input type="number" class="form-control form-control-sm drop-amount text-center" style="min-width:90px; width:100%; padding-left:4px; padding-right:4px;" value="${x.amount}" min="1" onchange="saveItemDropRow(${x.monsterIndex})"></td>
+                    <td><input type="number" class="form-control form-control-sm drop-set text-center" style="min-width:80px; width:100%; padding-left:4px; padding-right:4px;" value="${x.dropSet}" min="0" onchange="saveItemDropRow(${x.monsterIndex})"></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input drop-partonly" ${x.partOnly ? 'checked' : ''} onchange="saveItemDropRow(${x.monsterIndex})"></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input drop-easter" ${x.easter ? 'checked' : ''} onchange="saveItemDropRow(${x.monsterIndex})"></td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteItemDropRow(${x.monsterIndex}, '${escapeHtml(x.monsterName).replace(/'/g, '')}')">
+                            <i class="bi bi-trash"></i> 删除
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        })
+        .catch(e => {
+            body.innerHTML = '<tr><td colspan="11" class="text-center text-danger py-3">请求失败: ' + escapeHtml(e.message) + '</td></tr>';
+        });
+}
+
+function saveItemDropRow(monsterIndex) {
+    const tr = document.querySelector('#itemDropBody tr[data-monster-index="' + monsterIndex + '"]');
+    if (!tr) return;
+    const params = new URLSearchParams();
+    params.set('itemIndex', curDropItemIndex);
+    params.set('monsterIndex', monsterIndex);
+    params.set('chance', tr.querySelector('.drop-chance').value || '1');
+    params.set('amount', tr.querySelector('.drop-amount').value || '1');
+    params.set('dropSet', tr.querySelector('.drop-set').value || '0');
+    params.set('partOnly', tr.querySelector('.drop-partonly').checked);
+    params.set('easter', tr.querySelector('.drop-easter').checked);
+
+    fetch('/Items?handler=SaveItemDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) ToastManager.success(res.message || '已保存');
+            else ToastManager.error((res && res.message) || '保存失败');
+        })
+        .catch(e => ToastManager.error('保存失败: ' + e.message));
+}
+
+function deleteItemDropRow(monsterIndex, monsterName) {
+    if (!confirm('确定删除「' + monsterName + '」对' + curDropItemName + '的爆出记录？')) return;
+    const params = new URLSearchParams();
+    params.set('itemIndex', curDropItemIndex);
+    params.set('monsterIndex', monsterIndex);
+    fetch('/Items?handler=DeleteItemDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) { ToastManager.success(res.message || '已删除'); loadItemDrops(); }
+            else ToastManager.error((res && res.message) || '删除失败');
+        })
+        .catch(e => ToastManager.error('删除失败: ' + e.message));
+}
+
+function scaleItemDropsAll() {
+    const factor = parseFloat(document.getElementById('dropScaleAll').value);
+    if (isNaN(factor) || factor <= 0) { ToastManager.error('整体倍率必须大于 0'); return; }
+    if (!confirm('确定把「' + curDropItemName + '」现有一切爆率都 ×' + factor + ' ？点一次执行一次。')) return;
+
+    const params = new URLSearchParams();
+    params.set('itemIndex', curDropItemIndex);
+    params.set('factor', factor);
+
+    fetch('/Items?handler=ScaleItemDrops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) { ToastManager.success(res.message || '已执行'); loadItemDrops(); }
+            else ToastManager.error((res && res.message) || '执行失败');
+        })
+        .catch(e => ToastManager.error('执行失败: ' + e.message));
+}
+
+function scaleItemDropsByTier() {
+    const normal = parseFloat(document.getElementById('dropScaleNormal').value) || 0;
+    const elite = parseFloat(document.getElementById('dropScaleElite').value) || 0;
+    const boss = parseFloat(document.getElementById('dropScaleBoss').value) || 0;
+    if (normal < 0 || elite < 0 || boss < 0) { ToastManager.error('倍率不能是负数'); return; }
+    if (normal <= 0 && elite <= 0 && boss <= 0) { ToastManager.error('请至少填写一个档位的倍率'); return; }
+    if (!confirm('确定按档位调整「' + curDropItemName + '」的爆率？普通 ×' + normal + '，精英 ×' + elite + '，大BOSS ×' + boss + '（填 0 的档不动）。')) return;
+
+    const params = new URLSearchParams();
+    params.set('itemIndex', curDropItemIndex);
+    params.set('normal', normal);
+    params.set('elite', elite);
+    params.set('boss', boss);
+
+    fetch('/Items?handler=ScaleItemDropsByTier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) { ToastManager.success(res.message || '已执行'); loadItemDrops(); }
+            else ToastManager.error((res && res.message) || '执行失败');
+        })
+        .catch(e => ToastManager.error('执行失败: ' + e.message));
+}
+
+function addItemDrop() {
+    const sel = document.getElementById('dropMonsterResults');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) { ToastManager.warning('请先在搜索框输入怪物名字并选中结果'); return; }
+
+    const params = new URLSearchParams();
+    params.set('itemIndex', curDropItemIndex);
+    params.set('monsterIndex', opt.value);
+    params.set('chance', document.getElementById('dropNewChance').value || '1');
+    params.set('amount', document.getElementById('dropNewAmount').value || '1');
+    params.set('dropSet', document.getElementById('dropNewSet').value || '0');
+    params.set('partOnly', document.getElementById('dropNewPartOnly').checked);
+    params.set('easter', document.getElementById('dropNewEaster').checked);
+
+    fetch('/Items?handler=SaveItemDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) {
+                ToastManager.success(res.message || '已添加');
+                document.getElementById('dropMonsterSearch').value = '';
+                document.getElementById('dropMonsterResults').innerHTML = '';
+                loadItemDrops();
+            } else {
+                ToastManager.error((res && res.message) || '添加失败');
+            }
+        })
+        .catch(e => ToastManager.error('添加失败: ' + e.message));
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const search = document.getElementById('dropMonsterSearch');
+    if (!search) return;
+    search.addEventListener('input', function() {
+        clearTimeout(dropSearchTimer);
+        const kw = this.value.trim();
+        const sel = document.getElementById('dropMonsterResults');
+        if (kw.length === 0) { sel.innerHTML = ''; return; }
+        dropSearchTimer = setTimeout(function() {
+            fetch('/Items?handler=SearchMonsters&q=' + encodeURIComponent(kw) + '&limit=40', { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(res => {
+                    if (!res || !res.success) return;
+                    sel.innerHTML = '';
+                    (res.data || []).forEach(m => {
+                        const o = document.createElement('option');
+                        o.value = m.index;
+                        o.textContent = m.name + ' [' + m.index + '] Lv' + m.level + (m.isBoss ? ' BOSS' : '') + ' · 现有掉落' + m.dropCount;
+                        sel.appendChild(o);
+                    });
+                    if ((res.data || []).length === 0) {
+                        const o = document.createElement('option');
+                        o.value = '';
+                        o.textContent = '无匹配怪物';
+                        sel.appendChild(o);
+                    }
+                })
+                .catch(() => { });
+        }, 250);
+    });
+});
+
+// 行内「给予」弹窗
+function openGiveModal(btn) {
+    const tr = btn.closest('tr');
+    const index = tr ? tr.dataset.itemIndex : '';
+    const nameCell = tr ? tr.querySelector('td:nth-child(2)') : null;
+    const name = nameCell ? nameCell.textContent.trim() : '';
+
+    document.getElementById('giveModalItemIndex').value = index;
+    document.getElementById('giveModalItemId').textContent = index;
+    document.getElementById('giveModalItemName').textContent = name;
+    document.getElementById('giveModalCount').value = 1;
+
+    const pn = document.getElementById('giveModalPlayerName');
+    if (!pn.value) {
+        try { pn.value = localStorage.getItem('admin-give-player') || ''; } catch (e) { }
+    }
+
+    const modalEl = document.getElementById('giveModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modalEl.dataset.scrollY = String(window.scrollY);
+    loadOnlinePlayers();
+    modalEl.addEventListener('shown.bs.modal', function() {
+        const p = document.getElementById('giveModalPlayerName');
+        if (p) { p.focus(); p.select && p.select(); }
+    }, { once: true });
+    modal.show();
+}
+
+// 在线玩家名单（给弹窗做自动补全，避免手打错名）
+function loadOnlinePlayers() {
+    const list = document.getElementById('onlinePlayerList');
+    if (!list) return;
+    fetch(window.location.pathname + '?handler=OnlinePlayers', { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(res => {
+            if (!res || !res.success || !Array.isArray(res.data)) return;
+            const keep = Array.prototype.map.call(list.options, o => o.value).join('|');
+            const next = res.data.join('|');
+            if (keep === next) return;
+            list.innerHTML = '';
+            res.data.forEach(n => {
+                const o = document.createElement('option');
+                o.value = n;
+                list.appendChild(o);
+            });
+        })
+        .catch(() => { });
+}
+
+// 给予物品表单 - AJAX提交
+document.addEventListener('DOMContentLoaded', function() {
+    ScrollKeeper.restore();
+    loadOnlinePlayers();
+
+    const giveItemForm = document.getElementById('giveItemForm');
+    if (giveItemForm) {
+        AjaxForm.bindOne(giveItemForm, {
+            successMessage: '物品已成功给予玩家',
+            resetForm: true,
+            onSuccess: function() { ScrollKeeper.hold(); }
+        });
+    }
+
+    // 行内给予弹窗表单
+    const giveModalForm = document.getElementById('giveModalForm');
+    if (giveModalForm) {
+        giveModalForm.action = window.location.pathname + '?handler=GiveItem';
+        AjaxForm.bindOne(giveModalForm, {
+            successMessage: '物品已成功给予玩家',
+            onSuccess: function() {
+                const pn = document.getElementById('giveModalPlayerName');
+                try { localStorage.setItem('admin-give-player', pn.value || ''); } catch (e) { }
+                const y = parseInt(document.getElementById('giveModal').dataset.scrollY || '0', 10) || 0;
+                const modal = bootstrap.Modal.getInstance(document.getElementById('giveModal'));
+                if (modal) modal.hide();
+                ScrollKeeper.to(y);
+            }
+        });
+    }
+
+    // 物品模态框表单 - AJAX提交
+    const itemForm = document.getElementById('itemForm');
+    if (itemForm) {
+        // 重要：在 AjaxForm 提交之前先收集属性数据
+        itemForm.addEventListener('submit', function(e) {
+            collectAllStats();
+        }, { capture: true }); // 使用捕获阶段，确保先于 AjaxForm 执行
+
+        AjaxForm.bindOne(itemForm, {
+            successMessage: '物品信息已保存',
+            closeModal: true,
+            modalId: 'itemModal',
+            onSuccess: function(result) {
+                const y = parseInt(document.getElementById('itemModal').dataset.scrollY || '0', 10) || window.scrollY;
+                if (result && result.data) {
+                    upsertItemRow(result.data, y);
+                } else {
+                    ScrollKeeper.to(y);
+                }
+            }
+        });
+    }
+});
+
+function createItem() {
+    document.getElementById('itemModal').dataset.scrollY = String(window.scrollY);
+    // Reset form
+    document.getElementById('itemForm').reset();
+    document.getElementById('itemForm').action = '/Items?handler=CreateItem';
+    document.getElementById('editItemIndex').value = '';
+    document.getElementById('itemModalTitle').innerHTML = '<i class="bi bi-plus-lg"></i> 新建物品';
+
+    // 重置属性编辑区域
+    clearAllStats();
+
+    new bootstrap.Modal(document.getElementById('itemModal')).show();
+}
+
+function editItem(itemIndex) {
+    document.getElementById('itemModal').dataset.scrollY = String(window.scrollY);
+    // Fetch item details
+    fetch(`/Items?handler=ItemDetail&itemIndex=${itemIndex}`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                const data = result.data;
+                // Fill form
+                document.getElementById('itemForm').action = '/Items?handler=UpdateItem';
+                document.getElementById('editItemIndex').value = data.index;
+                document.getElementById('editItemName').value = data.itemName;
+                document.getElementById('editItemType').value = data.itemType;
+                document.getElementById('editRequiredClass').value = data.requiredClass;
+                document.getElementById('editRequiredGender').value = data.requiredGender;
+                document.getElementById('editRequiredType').value = data.requiredType;
+                document.getElementById('editRequiredAmount').value = data.requiredAmount;
+                document.getElementById('editShape').value = data.shape;
+                document.getElementById('editEffect').value = data.effect;
+                document.getElementById('editImage').value = data.image;
+                document.getElementById('editDurability').value = data.durability;
+                document.getElementById('editPrice').value = data.price;
+                document.getElementById('editWeight').value = data.weight;
+                document.getElementById('editStackSize').value = data.stackSize;
+                document.getElementById('editRarity').value = data.rarity;
+
+                // 2.2.2 十项开关 / 出售比例 / 套装
+                document.getElementById('editSellRatePct').value = data.sellRatePct ?? 100;
+                setCheck('editCanRepair', data.canRepair);
+                setCheck('editCanSell', data.canSell);
+                setCheck('editCanStore', data.canStore);
+                setCheck('editCanTrade', data.canTrade);
+                setCheck('editCanDrop', data.canDrop);
+                setCheck('editCanDeathDrop', data.canDeathDrop);
+                setCheck('editAllowMonsterDrop', data.allowMonsterDrop);
+                setCheck('editCanAutoPot', data.canAutoPot);
+                document.getElementById('editSetIndex').value = data.setIndex ?? 0;
+
+                // 加载属性
+                loadItemStats(data.stats || []);
+
+                document.getElementById('itemModalTitle').innerHTML = '<i class="bi bi-pencil"></i> 编辑物品 [' + data.index + ']';
+                new bootstrap.Modal(document.getElementById('itemModal')).show();
+            } else {
+                ToastManager.error('加载物品信息失败: ' + result.message);
+            }
+        })
+        .catch(error => {
+            ToastManager.error('请求失败: ' + error.message);
+        });
+}
+
+// ==================== 属性编辑功能 ====================
+
+// 常用属性映射表 (statType -> inputId)
+	const quickStatInputs = {
+	    2: 'statHealth',       // Health
+	    3: 'statMana',         // Mana
+	    4: 'statMinAC',        // MinAC
+	    5: 'statMaxAC',        // MaxAC
+	    6: 'statMinMR',        // MinMR
+	    7: 'statMaxMR',        // MaxMR
+	    8: 'statMinDC',        // MinDC
+	    9: 'statMaxDC',        // MaxDC
+	    10: 'statMinMC',       // MinMC
+	    11: 'statMaxMC',       // MaxMC
+	    12: 'statMinSC',       // MinSC
+	    13: 'statMaxSC',       // MaxSC
+	    14: 'statAccuracy',    // Accuracy
+	    15: 'statAgility',     // Agility
+	    16: 'statAttackSpeed', // AttackSpeed
+	    19: 'statLuck'         // Luck
+	};
+
+// 高级属性列表（用于其他属性下拉框）
+let allStatTypes = [];
+let advancedStats = []; // 当前的高级属性列表
+
+// 初始化时加载属性类型列表
+document.addEventListener('DOMContentLoaded', function() {
+    loadStatTypes();
+    loadSetOptions();
+});
+
+function setCheck(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.checked = !!val;
+}
+
+// 加载套装下拉（含“无套装”）
+function loadSetOptions() {
+    fetch('/Items?handler=SetOptions')
+        .then(response => response.json())
+        .then(result => {
+            if (!result.success) return;
+            const select = document.getElementById('editSetIndex');
+            if (!select) return;
+            const current = select.value || '0';
+            select.innerHTML = '<option value="0">无套装</option>';
+            (result.data || []).forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.index;
+                opt.textContent = s.name;
+                select.appendChild(opt);
+            });
+            select.value = current;
+        })
+        .catch(() => {});
+}
+
+// 加载属性类型列表
+function loadStatTypes() {
+    fetch('/Items?handler=StatTypes')
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                allStatTypes = [];
+                const select = document.getElementById('newStatType');
+                select.innerHTML = '<option value="">-- 选择属性 --</option>';
+
+                // 按分组填充下拉框
+                result.data.forEach(group => {
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = group.group;
+                    group.stats.forEach(stat => {
+                        allStatTypes.push(stat);
+                        // 过滤掉常用属性（已在快捷输入中）
+                        if (!quickStatInputs.hasOwnProperty(stat.value)) {
+                            const option = document.createElement('option');
+                            option.value = stat.value;
+                            option.textContent = stat.name;
+                            optgroup.appendChild(option);
+                        }
+                    });
+                    if (optgroup.children.length > 0) {
+                        select.appendChild(optgroup);
+                    }
+                });
+            }
+        })
+        .catch(error => console.error('加载属性类型失败:', error));
+}
+
+// 清空所有属性
+function clearAllStats() {
+    // 清空常用属性输入框
+    document.querySelectorAll('.stat-input').forEach(input => {
+        input.value = '';
+    });
+
+    // 清空高级属性列表
+    advancedStats = [];
+    renderAdvancedStats();
+
+    // 清空隐藏字段
+    document.getElementById('editStats').value = '';
+}
+
+// 加载物品属性到表单
+function loadItemStats(stats) {
+    clearAllStats();
+
+    if (!stats || !Array.isArray(stats)) return;
+
+    stats.forEach(stat => {
+        const statType = stat.statType;
+        const amount = stat.amount;
+
+        // 检查是否是常用属性
+        if (quickStatInputs.hasOwnProperty(statType)) {
+            const inputId = quickStatInputs[statType];
+            const input = document.getElementById(inputId);
+            if (input) {
+                input.value = amount;
+            }
+        } else {
+            // 添加到高级属性列表
+            advancedStats.push({
+                statType: statType,
+                statName: stat.statName || getStatName(statType),
+                amount: amount
+            });
+        }
+    });
+
+    renderAdvancedStats();
+}
+
+// 获取属性名称
+function getStatName(statType) {
+    const stat = allStatTypes.find(s => s.value === statType);
+    return stat ? stat.name : `Stat_${statType}`;
+}
+
+// 渲染高级属性列表
+function renderAdvancedStats() {
+    const tbody = document.getElementById('advancedStatsList');
+    const countBadge = document.getElementById('advancedStatsCount');
+
+    tbody.innerHTML = '';
+    countBadge.textContent = advancedStats.length;
+
+    advancedStats.forEach((stat, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><span class="badge bg-secondary">${escapeHtml(stat.statName)}</span></td>
+            <td>
+	                <input type="number" class="form-control form-control-sm advanced-stat-amount"
+	                       data-index="${index}" value="${stat.amount}" oninput="updateAdvancedStat(${index}, this.value)">
+            </td>
+            <td>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeAdvancedStat(${index})">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// 添加高级属性
+function addAdvancedStat() {
+    const select = document.getElementById('newStatType');
+    const valueInput = document.getElementById('newStatValue');
+
+    const statType = parseInt(select.value);
+    const amount = parseInt(valueInput.value) || 0;
+
+    if (!statType) {
+        ToastManager.warning('请选择属性类型');
+        return;
+    }
+
+    if (amount === 0) {
+        ToastManager.warning('请输入属性数值');
+        return;
+    }
+
+    // 检查是否已存在
+    if (advancedStats.some(s => s.statType === statType)) {
+        ToastManager.warning('该属性已存在');
+        return;
+    }
+
+    // 检查是否是常用属性（不应该添加到高级列表）
+    if (quickStatInputs.hasOwnProperty(statType)) {
+        ToastManager.warning('该属性请使用上方快捷输入');
+        return;
+    }
+
+    advancedStats.push({
+        statType: statType,
+        statName: getStatName(statType),
+        amount: amount
+    });
+
+    renderAdvancedStats();
+
+    // 清空输入
+    select.value = '';
+    valueInput.value = '';
+}
+
+// 更新高级属性值
+function updateAdvancedStat(index, value) {
+    if (advancedStats[index]) {
+        advancedStats[index].amount = parseInt(value) || 0;
+    }
+}
+
+// 删除高级属性
+function removeAdvancedStat(index) {
+    advancedStats.splice(index, 1);
+    renderAdvancedStats();
+}
+
+	// 收集所有属性并更新隐藏字段
+	function collectAllStats() {
+	    // 如果“其他属性”区域有未点“添加”的输入，提交前自动合并进去
+	    flushPendingAdvancedStat();
+
+	    const stats = [];
+
+    // 收集常用属性
+    document.querySelectorAll('.stat-input').forEach(input => {
+        const statType = parseInt(input.dataset.stat);
+        const amount = parseInt(input.value) || 0;
+        if (amount !== 0) {
+            stats.push({ statType: statType, amount: amount });
+        }
+    });
+
+    // 收集高级属性
+    advancedStats.forEach(stat => {
+        if (stat.amount !== 0) {
+            stats.push({ statType: stat.statType, amount: stat.amount });
+        }
+    });
+
+	    // 更新隐藏字段
+	    document.getElementById('editStats').value = JSON.stringify(stats);
+	}
+
+	// 将“其他属性”输入区的待添加项合并到高级属性列表
+	function flushPendingAdvancedStat() {
+	    const select = document.getElementById('newStatType');
+	    const valueInput = document.getElementById('newStatValue');
+	    if (!select || !valueInput) return;
+
+	    const statType = parseInt(select.value);
+	    const amount = parseInt(valueInput.value) || 0;
+
+	    if (!statType || amount === 0) return;
+	    if (quickStatInputs.hasOwnProperty(statType)) return;
+
+	    const existing = advancedStats.find(s => s.statType === statType);
+	    if (existing) {
+	        existing.amount = amount;
+	        return;
+	    }
+
+	    advancedStats.push({
+	        statType: statType,
+	        statName: getStatName(statType),
+	        amount: amount
+	    });
+	}
+	</script>
+	}

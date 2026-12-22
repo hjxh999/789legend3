@@ -1,0 +1,246 @@
+@page
+@model EventsModel
+@using Server.Envir
+@{
+    ViewData["Title"] = "节日活动开关";
+    ViewData["ActivePage"] = "Events";
+}
+
+<div id="eventpage">
+    @Html.AntiForgeryToken()
+
+    <div class="page-action-bar">
+        <div>
+            <h4 class="mb-0">节日活动开关</h4>
+            <small class="text-muted-custom">复活节 / 万圣节 / 圣诞节；三个活动相互独立，可单独开启、可组合开启、可同时开启</small>
+        </div>
+    </div>
+
+    <div id="pageAlert"></div>
+
+    <div class="alert alert-warning">
+        <i class="bi bi-info-circle"></i>
+        <div class="small">
+            <strong>时间模型：</strong>ini <code>[System]</code> 段只有结束时间键（<code>*EventEnd</code>），<strong>没有开始时间键</strong>；开始时间旁挂 <code>datas/EventSchedule.json</code>，不写入 ini。<br />
+            <strong>立即开始</strong>：开始时间置服务器真实当前时间（差 0 秒），当场激活，1 秒内生效。<br />
+            <strong>设定并开始</strong>：开始时间在未来时注册倒计时，到点自动激活并公告；时间基准为服务器单调时钟，不做 Utc/本地转换。<br />
+            <strong>地图窗口限制：</strong>万圣节 / 圣诞节除结束时间外，还需赶上地图自身的事件窗口；窗口未到时显示“已启用·待地图窗口”，暂不刷活动怪物，并非故障。<br />
+            切换前自动备份 <code>Server.ini.bak-时间戳</code>；关闭活动只清理该活动对应的生成物，不影响普通怪物、玩家装备与地面物品。
+        </div>
+    </div>
+
+    <div class="row g-3" id="eventCards">
+        @foreach (var ev in Model.Events)
+        {
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>@ev.Name</strong>
+                        <span class="badge @(ev.Enabled ? "bg-success" : "bg-secondary")" data-badge="@ev.Key">@(ev.State == "Active" ? "生效中" : ev.State == "Pending" ? "待启动" : "未启用")</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="small text-muted-custom">开始时间</label>
+                                <input type="datetime-local" class="form-control form-control-sm" data-start="@ev.Key" step="60" />
+                            </div>
+                            <div class="col-6">
+                                <label class="small text-muted-custom">结束时间（ini）</label>
+                                <input type="datetime-local" class="form-control form-control-sm" data-end-input="@ev.Key" step="60" />
+                            </div>
+                        </div>
+                        <div class="small text-muted-custom mt-2">当前结束时间：<span data-end="@ev.Key">@ev.EndText</span></div>
+                        <div class="small text-muted-custom">说明：@ev.Note</div>
+                        <div class="d-grid gap-2 mt-3">
+                            <button type="button" class="btn btn-primary btn-sm" data-act="schedule" data-kind="@ev.Key">设定并开始</button>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <button type="button" class="btn btn-success btn-sm w-100" data-act="immediate-on" data-kind="@ev.Key">立即开始</button>
+                                </div>
+                                <div class="col-6">
+                                    <button type="button" class="btn btn-outline-danger btn-sm w-100" data-act="off" data-kind="@ev.Key">结束活动</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header"><strong>三个节日活动规则对照（读代码取证）</strong></div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>活动</th><th>ini 键 / 默认值</th><th>代码读取点</th><th>到底改了什么</th><th>时间方式</th><th>关闭清理口径</th><th>组合影响</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>复活节</td>
+                        <td><code>EasterEventEnd</code><br />默认 2018/04/09 00:00:00</td>
+                        <td><code>MonsterObject.OnSpawned</code>（MonsterObject.cs:790）</td>
+                        <td>怪物出生时，若 <code>EasterEventChance &gt; 0</code> 且 <code>Now &lt; End</code>，按 1/Chance 概率标记为复活节活动怪（<code>EasterEventMob</code>）；无地图窗口二次限制。代码中无独立活动 NPC、无活动地面物品生成来源。</td>
+                        <td>时间段：End 之前持续生效；无开始时间概念。</td>
+                        <td>只清 <code>EasterEventMob</code> 标记怪；NPC/地面物品计数 0。</td>
+                        <td>与其它活动独立，可叠加；不互斥。</td>
+                    </tr>
+                    <tr>
+                        <td>万圣节</td>
+                        <td><code>HalloweenEventEnd</code><br />默认 2018/11/07 00:00:00</td>
+                        <td><code>Map</code> 刷怪循环（Map.cs:321）</td>
+                        <td><code>Now &gt; 地图 HalloweenEventTime</code>（滚动 +1 小时冷却）且 <code>Now &lt;= End</code> 时，该刷怪槽生成 <code>HalloweenMonster</code>（<code>HalloweenEventMob</code>）；受地图窗口二次限制。</td>
+                        <td>时间段：地图窗口开放且 End 之前；无开始时间概念。</td>
+                        <td>清 <code>HalloweenEventMob</code> / <code>HalloweenMonster</code>；NPC/地面物品计数 0。</td>
+                        <td>同槽位 <code>else-if</code> 优先于圣诞；与复活节独立，可叠加。</td>
+                    </tr>
+                    <tr>
+                        <td>圣诞节</td>
+                        <td><code>ChristmasEventEnd</code><br />默认 2019/01/03 00:00:00</td>
+                        <td><code>Map</code> 刷怪循环（Map.cs:326）</td>
+                        <td><code>Now &gt; 地图 ChristmasEventTime</code>（滚动 +20 分钟冷却）且 <code>Now &lt;= End</code> 时，该刷怪槽生成 <code>ChristmasMonster</code>（<code>ChristmasEventMob</code>）；受地图窗口二次限制。</td>
+                        <td>时间段：地图窗口开放且 End 之前；无开始时间概念。</td>
+                        <td>清 <code>ChristmasEventMob</code> / <code>ChristmasMonster</code>；NPC/地面物品计数 0。</td>
+                        <td>同槽位次乎万圣判定；与复活节独立，可叠加。</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function showAlert(message, type) {
+        var box = document.getElementById('pageAlert');
+        if (!box) return;
+        box.innerHTML = '<div class="alert alert-' + (type || 'info') + ' alert-dismissible fade show" role="alert">' +
+            esc(message) + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+    }
+
+    function post(handler, data) {
+        var fd = new FormData();
+        Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch('?handler=' + handler, {
+            method: 'POST',
+            body: fd,
+            headers: {
+                'RequestVerificationToken': token,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        }).then(function (r) { return r.json(); });
+    }
+
+    // datetime-local 值 -> 后端 MM/dd/yyyy HH:mm:ss（InvariantCulture）
+    function toBack(v) {
+        if (!v) return '';
+        var d = new Date(v);
+        var mm = String(d.getMonth() + 1).padStart(2, '0');
+        var dd = String(d.getDate()).padStart(2, '0');
+        var hh = String(d.getHours()).padStart(2, '0');
+        var mi = String(d.getMinutes()).padStart(2, '0');
+        return mm + '/' + dd + '/' + d.getFullYear() + ' ' + hh + ':' + mi + ':00';
+    }
+
+    function defaults() {
+        var now = new Date(Date.now() + 2 * 60 * 1000);
+        document.querySelectorAll('[data-start]').forEach(function (i) {
+            if (!i.value) i.value = toLocalInput(now);
+        });
+    }
+    function toLocalInput(d) {
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+            'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    // 服务端 JsonResult 默认 camelCase（key/state/enabled/endText），这里两种写法都兼容，
+    // 否则 res.events 里的字段全读成 undefined，点完按钮徽章不会变成“生效中”。
+    function pick(o, lower, upper) {
+        if (!o) return undefined;
+        if (o[lower] !== undefined) return o[lower];
+        return o[upper];
+    }
+
+    function render(events) {
+        (events || []).forEach(function (ev) {
+            var key = pick(ev, 'key', 'Key');
+            var state = pick(ev, 'state', 'State');
+            var enabled = !!pick(ev, 'enabled', 'Enabled');
+            var endText = pick(ev, 'endText', 'EndText');
+            if (!key) return;
+
+            var badge = document.querySelector('[data-badge="' + key + '"]');
+            var end = document.querySelector('[data-end="' + key + '"]');
+            if (badge) {
+                badge.textContent = state === 'Active' ? '生效中' : state === 'Pending' ? '待启动' : '未启用';
+                badge.className = 'badge ' + (enabled ? 'bg-success' : (state === 'Pending' ? 'bg-warning text-dark' : 'bg-secondary'));
+            }
+            if (end && endText) end.textContent = endText;
+            var endInput = document.querySelector('[data-end-input="' + key + '"]');
+            if (endInput && !endInput.value && endText) {
+                var m = String(endText).match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+                if (m) endInput.value = m[3] + '-' + m[1] + '-' + m[2] + 'T' + m[4] + ':' + m[5];
+            }
+        });
+    }
+
+    defaults();
+
+    document.getElementById('eventCards').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        var kind = btn.dataset.kind;
+        var act = btn.dataset.act;
+
+        if (act === 'off') {
+            if (!confirm('确定要结束该活动吗？结束将清理已生成的活动怪物，不影响其它活动。')) return;
+            post('Toggle', { kind: kind, enabled: false }).then(function (res) {
+                showAlert(res.message || (res.success ? '操作成功' : '操作失败'), res.success ? 'success' : 'danger');
+                if (res.events) render(res.events);
+            }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+            return;
+        }
+
+        if (act === 'immediate-on') {
+            post('Toggle', { kind: kind, enabled: true }).then(function (res) {
+                showAlert(res.message || (res.success ? '操作成功' : '操作失败'), res.success ? 'success' : 'danger');
+                if (res.events) render(res.events);
+            }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+            return;
+        }
+
+        // 设定并开始
+        var start = toBack(document.querySelector('[data-start="' + kind + '"]').value);
+        var end = toBack(document.querySelector('[data-end-input="' + kind + '"]').value);
+        post('Schedule', { kind: kind, start: start, end: end }).then(function (res) {
+            showAlert(res.message || (res.success ? '排程已保存' : '操作失败'), res.success ? 'success' : 'danger');
+            if (res.events) render(res.events);
+        }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+    });
+
+    // 初始回填结束时间到输入框
+    (function () {
+        document.querySelectorAll('[data-end]').forEach(function (el) {
+            var t = el.textContent.trim();
+            if (!t) return;
+            var m = t.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+            if (m) {
+                var input = document.querySelector('[data-end-input="' + el.dataset.end + '"]');
+                if (input) input.value = m[3] + '-' + m[1] + '-' + m[2] + 'T' + m[4] + ':' + m[5];
+            }
+        });
+    })();
+})();
+</script>

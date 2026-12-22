@@ -1,0 +1,1003 @@
+@page
+@model MonstersModel
+@{
+    ViewData["Title"] = "怪物管理";
+    ViewData["ActivePage"] = "Monsters";
+}
+
+<!-- 粘性操作栏 -->
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">怪物管理</h4>
+            <small class="text-muted-custom">怪物列表、召唤怪物、修改属性、清除怪物</small>
+        </div>
+    </div>
+</div>
+
+<!-- Spawn Monster Form -->
+<div class="card mb-4">
+    <div class="card-header bg-danger text-white">
+        <i class="bi bi-bug"></i> 召唤怪物
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="SpawnMonster" class="row g-3" onsubmit="return checkSpawnMonster()">
+            <div class="col-md-2">
+                <label class="form-label">目标玩家</label>
+                <input type="text" class="form-control" name="playerName" id="spawnPlayerName" required placeholder="在线玩家名称">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">怪物（输入名字里任意 1~几个字搜索，点结果选中）</label>
+                <input type="text" class="form-control" id="spawnMonsterSearch" placeholder="例：金牛 / 火影 / 守护神" autocomplete="off">
+                <input type="hidden" name="monsterIndex" id="spawnMonsterIndex">
+                <select class="form-select form-select-sm mt-1" id="spawnMonsterResults" size="3"></select>
+                <div class="form-text" id="spawnMonsterPicked">未选择怪物</div>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">数量</label>
+                <input type="number" class="form-control" name="count" id="spawnCount" value="1" min="1" max="100" step="1">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">范围(格)</label>
+                <input type="number" class="form-control" name="range" id="spawnRange" value="5" min="1" max="20" step="1">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-danger w-100">
+                    <i class="bi bi-plus-circle"></i> 召唤
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Kill Map Monsters -->
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        <i class="bi bi-trash"></i> 清除地图怪物
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="KillMapMonsters" class="row g-3" onsubmit="return confirm('确定要清除该玩家所在地图的所有怪物吗？')">
+            <div class="col-md-4">
+                <label class="form-label">目标玩家（清除其所在地图的怪物）</label>
+                <input type="text" class="form-control" name="playerName" required placeholder="在线玩家名称">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-warning w-100">
+                    <i class="bi bi-x-circle"></i> 清除地图怪物
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Search -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" class="form-control" name="Keyword" value="@Model.Keyword" placeholder="搜索怪物名称或ID...">
+            </div>
+            <div class="col-md-3 d-flex align-items-center">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="onlyBoss" name="OnlyBoss" value="true" @(Model.OnlyBoss ? "checked" : "")>
+                    <label class="form-check-label fw-bold" for="onlyBoss" style="white-space:nowrap;color:var(--color-text-primary);">
+                        只显示 BOSS
+                    </label>
+                    <div class="form-text">勾上后怪物列表只留 Boss（带 BOSS 红标的那批）</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search"></i> 搜索
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Monsters Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bug"></i> 怪物列表</span>
+        <div>
+            <button type="button" class="btn btn-success btn-sm me-2" onclick="createMonster()">
+                <i class="bi bi-plus-lg"></i> 新建怪物
+            </button>
+            <span class="badge bg-primary">共 @Model.TotalCount 种怪物</span>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>等级</th>
+                        <th>经验</th>
+                        <th>HP</th>
+                        <th>防御</th>
+                        <th>攻击</th>
+                        <th>视野</th>
+                        <th>刷点</th>
+                        <th>类型</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="monstersTableBody">
+                    @if (Model.Monsters.Any())
+                    {
+                        @foreach (var monster in Model.Monsters)
+                        {
+                            <tr data-monster-index="@monster.Index">
+                                <td><code>@monster.Index</code></td>
+                                <td>
+                                    <strong class="@(monster.IsBoss ? "text-danger" : "")">
+                                        @monster.MonsterName
+                                        @if (monster.IsBoss)
+                                        {
+                                            <span class="badge bg-danger ms-1">BOSS</span>
+                                        }
+                                    </strong>
+                                </td>
+                                <td>@monster.Level</td>
+                                <td>@monster.Experience.ToString("N0")</td>
+                                <td>@monster.HP.ToString("N0")</td>
+                                <td>@monster.MinAC - @monster.MaxAC</td>
+                                <td>@monster.MinDC - @monster.MaxDC</td>
+                                <td>@monster.ViewRange</td>
+                                <td>
+                                    @* 3.0.0.99：刷点数。0 = 素材/占位怪，游戏里永远不会出现 *@
+                                    @if (monster.SpawnPoints > 0)
+                                    {
+                                        <span class="badge bg-info text-dark" title="刷新点 @monster.SpawnPoints 处，共刷 @monster.SpawnTotal 只">@monster.SpawnPoints 点 / @monster.SpawnTotal 只</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-secondary border" title="没有刷新点：素材/占位怪，游戏里不会出现，也不会被玩家打到">不刷图</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (monster.IsBoss)
+                                    {
+                                        <span class="badge bg-danger">Boss</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">普通</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary"
+                                                onclick="editMonster(@monster.Index)"
+                                                title="编辑属性">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger"
+                                                onclick="fillSpawnMonster(@monster.Index)"
+                                                title="召唤此怪物">
+                                            <i class="bi bi-plus-circle"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning"
+                                                onclick="openMonsterDropModal(@monster.Index, '@Html.Raw((monster.MonsterName ?? "").Replace("'", "\\'"))')"
+                                                title="设置这个怪爆什么、爆率多少">
+                                            <i class="bi bi-boxes"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="11" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox display-6"></i>
+                                <p class="mb-0 mt-2">没有找到怪物</p>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @{
+        // 分页链接必须带上当前筛选条件，否则翻页会丢掉「只显示 BOSS」/关键字，退回全量列表
+        var pageQs = "?Keyword=" + System.Uri.EscapeDataString(Model.Keyword ?? "")
+                     + "&OnlyBoss=" + (Model.OnlyBoss ? "true" : "false")
+                     + "&CurrentPage=";
+    }
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer">
+            <nav>
+                <ul class="pagination pagination-sm mb-0 justify-content-center">
+                    @* 首页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="@(pageQs)1" title="首页">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </a>
+                    </li>
+                    @* 上一页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="@(pageQs)@(Model.CurrentPage - 1)" title="上一页">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    @* 第一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage > 3)
+                    {
+                        <li class="page-item">
+                            <a class="page-link" href="@(pageQs)1">1</a>
+                        </li>
+                        @if (Model.CurrentPage > 4)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                    }
+                    @* 当前页前后各2页 *@
+                    @for (int i = Math.Max(1, Model.CurrentPage - 2); i <= Math.Min(Model.TotalPages, Model.CurrentPage + 2); i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" href="@(pageQs)@i">@i</a>
+                        </li>
+                    }
+                    @* 最后一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage < Model.TotalPages - 2)
+                    {
+                        @if (Model.CurrentPage < Model.TotalPages - 3)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                        <li class="page-item">
+                            <a class="page-link" href="@(pageQs)@Model.TotalPages">@Model.TotalPages</a>
+                        </li>
+                    }
+                    @* 下一页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="@(pageQs)@(Model.CurrentPage + 1)" title="下一页">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                    @* 末页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="@(pageQs)@Model.TotalPages" title="末页">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="text-center mt-2">
+                    <small class="text-muted">第 @Model.CurrentPage / @Model.TotalPages 页</small>
+                </div>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- 3.0.0.87 掉落配置（怪物侧）：这个怪爆什么、爆率多少 -->
+<div class="modal fade" id="monsterDropModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="bi bi-boxes"></i> 掉落设置 — <span id="monsterDropTitle">-</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info py-2 mb-3">
+                    <small>
+                        <i class="bi bi-info-circle"></i>
+                        「爆率」填分母：<b>120</b> = 1/120，实际还会乘服务端全局掉落倍率。
+                        勾 <b>节日活动专属</b> 后，这件物品只有节日活动期间刷出的活动怪才掉（平时打这只怪不掉）。
+                        勾 <b>仅部件</b> 表示按装备部件形式掉出。改完点右上角「保存并生效」写库。
+                    </small>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header py-2"><i class="bi bi-plus-circle"></i> 添加掉落物品（输入名字里任意 1~几个字即可搜索）</div>
+                    <div class="card-body py-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label mb-1 small">搜物品</label>
+                                <input type="text" class="form-control form-control-sm" id="dropItemSearch"
+                                       placeholder="例：屠龙 / 技能书 / 血盟" autocomplete="off">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label mb-1 small">匹配结果（点一行选中）</label>
+                                <select class="form-select form-select-sm" id="dropItemResults" size="1"></select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label mb-1 small">爆率 1/</label>
+                                <input type="number" class="form-control form-control-sm" id="dropItemNewChance" style="min-width:150px;" value="120" min="1" max="9999999">
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label mb-1 small">数量</label>
+                                <input type="number" class="form-control form-control-sm" id="dropItemNewAmount" value="1" min="1" max="9999999">
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-success btn-sm w-100" onclick="addMonsterDrop()">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-check form-check-inline mt-2">
+                            <input class="form-check-input" type="checkbox" id="dropItemNewPartOnly">
+                            <label class="form-check-label small" for="dropItemNewPartOnly">仅部件</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" id="dropItemNewEaster">
+                            <label class="form-check-label small" for="dropItemNewEaster">节日活动专属</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <label class="form-check-label small me-1" for="dropItemNewSet">掉落组</label>
+                            <input type="number" class="form-control form-control-sm d-inline-block" id="dropItemNewSet"
+                                   value="0" min="0" max="999" style="width:80px;">
+                        </div>
+                    </div>
+                </div>
+
+                <table class="table table-sm table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width:70px;">物品ID</th>
+                            <th>物品名称</th>
+                            <th style="width:110px;">类型</th>
+                            <th style="width:90px;">品质</th>
+                            <th style="width:160px;">爆率 1/</th>
+                            <th style="width:90px;">数量</th>
+                            <th style="width:90px;">掉落组</th>
+                            <th style="width:80px;">仅部件</th>
+                            <th style="width:110px;">节日专属</th>
+                            <th style="width:130px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monsterDropBody">
+                        <tr><td colspan="10" class="text-center text-muted py-3">加载中…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <span class="me-auto small text-muted" id="monsterDropHint">-</span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Monster Modal (Create/Edit) -->
+<div class="modal fade" id="monsterModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" id="monsterModalHeader">
+                <h5 class="modal-title" id="monsterModalTitle"><i class="bi bi-pencil"></i> 编辑怪物属性</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="monsterForm">
+                <div class="modal-body">
+                    <input type="hidden" name="monsterIndex" id="editMonsterIndex">
+
+                    <!-- Basic Info -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-info-circle"></i> 基本信息</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label">怪物名称</label>
+                            <input type="text" class="form-control" name="monsterName" id="editMonsterName" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">等级</label>
+                            <input type="number" class="form-control" name="level" id="editLevel" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">经验值</label>
+                            <input type="number" class="form-control" name="experience" id="editExperience" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">视野范围</label>
+                            <input type="number" class="form-control" name="viewRange" id="editViewRange" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">AI 类型 <i class="bi bi-question-circle" title="决定怪物的攻击方式与行为模板"></i></label>
+                            <input type="number" class="form-control" name="ai" id="editAI" min="-1" max="999" list="aiPresetList" title="决定怪物的攻击方式模板">
+                            <datalist id="aiPresetList">
+                                <option value="0">0 普通近战</option>
+                                <option value="-1">-1 守卫（不主动攻击玩家）</option>
+                                <option value="1">1 可采集（2 次）</option>
+                                <option value="2">2 可采集（3 次）</option>
+                                <option value="3">3 主动可采集</option>
+                                <option value="4">4 树怪</option>
+                                <option value="5">5 食人花</option>
+                                <option value="6">6 喷毒蜘蛛（绿毒）</option>
+                                <option value="7">7 骷髅斧手（远程投斧）</option>
+                                <option value="8">8 麻痹怪（5 秒麻痹）</option>
+                                <option value="9">9 鬼法师（施法）</option>
+                                <option value="10">10 鬼巫师</option>
+                                <option value="11">11 贪吃鬼</option>
+                                <option value="12">12 治疗蚁（给同伴加血）</option>
+                                <option value="13">13 尼杰领主</option>
+                                <option value="14">14 喷毒蜘蛛</option>
+                                <option value="16">16 乌玛王（召唤小弟）</option>
+                                <option value="17">17 蜘蛛巢（产幼虫）</option>
+                                <option value="19">19 红月堕落者</option>
+                                <option value="20">20 恐惧斧手</option>
+                                <option value="21">21 祖玛卫士</option>
+                                <option value="22">22 祖玛教主（召唤）</option>
+                            </datalist>
+                            <div class="form-text small">留空或 0 = 普通近战；改完需重启地图刷怪或重新生成怪物才生效</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="form-label">冷眼等级</label>
+                            <input type="number" class="form-control" name="coolEye" id="editCoolEye" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">攻击延迟(ms)</label>
+                            <input type="number" class="form-control" name="attackDelay" id="editAttackDelay" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">移动延迟(ms)</label>
+                            <input type="number" class="form-control" name="moveDelay" id="editMoveDelay" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <!-- Flags -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="isBoss" id="editIsBoss" value="true">
+                                <label class="form-check-label" for="editIsBoss">Boss</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="undead" id="editUndead" value="true">
+                                <label class="form-check-label" for="editUndead">亡灵</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="canPush" id="editCanPush" value="true">
+                                <label class="form-check-label" for="editCanPush">可推动</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="canTame" id="editCanTame" value="true">
+                                <label class="form-check-label" for="editCanTame">可驯服</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stats -->
+                    <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-bar-chart"></i> 属性值</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">生命值 (HP)</label>
+                            <input type="number" class="form-control" name="health" id="editHealth" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">命中</label>
+                            <input type="number" class="form-control" name="accuracy" id="editAccuracy" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">敏捷</label>
+                            <input type="number" class="form-control" name="agility" id="editAgility" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">最小防御(AC)</label>
+                            <input type="number" class="form-control" name="minAC" id="editMinAC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大防御(AC)</label>
+                            <input type="number" class="form-control" name="maxAC" id="editMaxAC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最小魔防(MR)</label>
+                            <input type="number" class="form-control" name="minMR" id="editMinMR" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大魔防(MR)</label>
+                            <input type="number" class="form-control" name="maxMR" id="editMaxMR" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">最小攻击(DC)</label>
+                            <input type="number" class="form-control" name="minDC" id="editMinDC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大攻击(DC)</label>
+                            <input type="number" class="form-control" name="maxDC" id="editMaxDC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最小魔法(MC)</label>
+                            <input type="number" class="form-control" name="minMC" id="editMinMC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大魔法(MC)</label>
+                            <input type="number" class="form-control" name="maxMC" id="editMaxMC" min="0" max="9999999">
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">最小道术(SC)</label>
+                            <input type="number" class="form-control" name="minSC" id="editMinSC" min="0" max="9999999">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最大道术(SC)</label>
+                            <input type="number" class="form-control" name="maxSC" id="editMaxSC" min="0" max="9999999">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <span class="text-muted me-auto"><i class="bi bi-exclamation-triangle"></i> 需要 SuperAdmin 权限</span>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" id="monsterSubmitBtn">
+                        <i class="bi bi-check-lg"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var isCreateMode = false;
+
+function escapeHtml(value) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, (m) => map[m]);
+}
+
+function formatNumber(value) {
+    const num = Number(value || 0);
+    return Number.isFinite(num) ? num.toLocaleString() : '0';
+}
+
+function buildMonsterRow(monster) {
+    if (!monster) return '';
+    const name = escapeHtml(monster.monsterName);
+    const isBoss = monster.isBoss === true;
+    const bossBadge = isBoss ? '<span class="badge bg-danger ms-1">BOSS</span>' : '';
+    const typeBadge = isBoss ? '<span class="badge bg-danger">Boss</span>' : '<span class="badge bg-secondary">普通</span>';
+    return `<tr data-monster-index="${monster.index}">
+                <td><code>${monster.index}</code></td>
+                <td>
+                    <strong class="${isBoss ? 'text-danger' : ''}">
+                        ${name}
+                        ${bossBadge}
+                    </strong>
+                </td>
+                <td>${monster.level}</td>
+                <td>${formatNumber(monster.experience)}</td>
+                <td>${formatNumber(monster.hp)}</td>
+                <td>${monster.minAC} - ${monster.maxAC}</td>
+                <td>${monster.minDC} - ${monster.maxDC}</td>
+                <td>${monster.viewRange}</td>
+                <td>${typeBadge}</td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-primary" onclick="editMonster(${monster.index})" title="编辑属性">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="fillSpawnMonster(${monster.index})" title="召唤此怪物">
+                            <i class="bi bi-plus-circle"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+}
+
+function upsertMonsterRow(monster) {
+    if (!monster) return;
+    const tbody = document.getElementById('monstersTableBody');
+    if (!tbody) return;
+
+    const existing = tbody.querySelector(`[data-monster-index="${monster.index}"]`);
+    const rowHtml = buildMonsterRow(monster);
+    if (existing) {
+        existing.outerHTML = rowHtml;
+    } else {
+        tbody.insertAdjacentHTML('afterbegin', rowHtml);
+    }
+}
+
+// 召唤怪物表单 - AJAX提交
+document.addEventListener('DOMContentLoaded', function() {
+    const spawnForm = document.querySelector('form[action*="handler=SpawnMonster"]');
+    if (spawnForm) {
+        AjaxForm.bindOne(spawnForm, {
+            successMessage: '怪物已成功召唤',
+            resetForm: false
+        });
+    }
+
+    // 清除地图怪物表单 - AJAX提交
+    const killForm = document.querySelector('form[action*="handler=KillMapMonsters"]');
+    if (killForm) {
+        killForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (confirm('确定要清除该玩家所在地图的所有怪物吗?')) {
+                AjaxForm.submit(killForm, {
+                    successMessage: '地图怪物已清除'
+                });
+            }
+        });
+    }
+
+    // 怪物模态框表单 - AJAX提交
+    const monsterForm = document.getElementById('monsterForm');
+    if (monsterForm) {
+        AjaxForm.bindOne(monsterForm, {
+            successMessage: '怪物信息已保存',
+            closeModal: true,
+            modalId: 'monsterModal',
+            onSuccess: function(result) {
+                if (result && result.data) {
+                    upsertMonsterRow(result.data);
+                }
+            }
+        });
+    }
+});
+
+function fillSpawnMonster(monsterIndex) {
+    document.getElementById('spawnMonsterIndex').value = monsterIndex;
+    // 表格行的名字回填到搜索框，方便核对选中的是哪只怪
+    try {
+        const btn = event && event.target ? event.target.closest('button') : null;
+        const tr = btn ? btn.closest('tr') : null;
+        const nameCell = tr ? tr.querySelector('td:nth-child(2)') : null;
+        const nm = nameCell ? nameCell.textContent.trim() : '';
+        if (nm) document.getElementById('spawnMonsterSearch').value = nm + ' [' + monsterIndex + ']';
+    } catch (e) { }
+    const picked = document.getElementById('spawnMonsterPicked');
+    if (picked) picked.textContent = '已选：怪物 ' + monsterIndex;
+    document.getElementById('spawnPlayerName').focus();
+}
+
+function checkSpawnMonster() {
+    const idx = document.getElementById('spawnMonsterIndex').value;
+    if (!idx) {
+        ToastManager.warning('请先在上方搜索框输入怪物名字，并在结果里点选一只怪');
+        return false;
+    }
+    return true;
+}
+
+function createMonster() {
+    isCreateMode = true;
+    // Reset form
+    document.getElementById('monsterForm').reset();
+    document.getElementById('editMonsterIndex').value = '';
+    document.getElementById('monsterForm').action = '/Monsters?handler=CreateMonster';
+
+    // Set default values
+    document.getElementById('editLevel').value = 1;
+    document.getElementById('editExperience').value = 100;
+    document.getElementById('editViewRange').value = 7;
+    document.getElementById('editCoolEye').value = 0;
+    document.getElementById('editAttackDelay').value = 2500;
+    document.getElementById('editMoveDelay').value = 1800;
+    document.getElementById('editAI').value = 0;
+    document.getElementById('editHealth').value = 100;
+    document.getElementById('editMinAC').value = 0;
+    document.getElementById('editMaxAC').value = 5;
+    document.getElementById('editMinMR').value = 0;
+    document.getElementById('editMaxMR').value = 0;
+    document.getElementById('editMinDC').value = 1;
+    document.getElementById('editMaxDC').value = 10;
+    document.getElementById('editMinMC').value = 0;
+    document.getElementById('editMaxMC').value = 0;
+    document.getElementById('editMinSC').value = 0;
+    document.getElementById('editMaxSC').value = 0;
+    document.getElementById('editAccuracy').value = 5;
+    document.getElementById('editAgility').value = 5;
+
+    // Update modal style
+    document.getElementById('monsterModalHeader').className = 'modal-header bg-success text-white';
+    document.getElementById('monsterModalTitle').innerHTML = '<i class="bi bi-plus-lg"></i> 新建怪物';
+    document.getElementById('monsterSubmitBtn').innerHTML = '<i class="bi bi-plus-lg"></i> 创建';
+
+    // Show modal
+    new bootstrap.Modal(document.getElementById('monsterModal')).show();
+}
+
+function editMonster(monsterIndex) {
+    isCreateMode = false;
+    document.getElementById('monsterForm').action = '/Monsters?handler=UpdateMonster';
+
+    // Update modal style
+    document.getElementById('monsterModalHeader').className = 'modal-header bg-primary text-white';
+    document.getElementById('monsterModalTitle').innerHTML = '<i class="bi bi-pencil"></i> 编辑怪物属性';
+    document.getElementById('monsterSubmitBtn').innerHTML = '<i class="bi bi-check-lg"></i> 保存修改';
+
+    // Fetch monster details
+    fetch(`/Monsters?handler=MonsterDetail&monsterIndex=${monsterIndex}`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                const data = result.data;
+                // Fill form
+                document.getElementById('editMonsterIndex').value = data.index;
+                document.getElementById('editMonsterName').value = data.monsterName;
+                document.getElementById('editLevel').value = data.level;
+                document.getElementById('editExperience').value = data.experience;
+                document.getElementById('editViewRange').value = data.viewRange;
+                document.getElementById('editCoolEye').value = data.coolEye;
+                document.getElementById('editAttackDelay').value = data.attackDelay;
+                document.getElementById('editMoveDelay').value = data.moveDelay;
+                document.getElementById('editAI').value = data.ai;
+                document.getElementById('editIsBoss').checked = data.isBoss;
+                document.getElementById('editUndead').checked = data.undead;
+                document.getElementById('editCanPush').checked = data.canPush;
+                document.getElementById('editCanTame').checked = data.canTame;
+                document.getElementById('editHealth').value = data.health;
+                document.getElementById('editMinAC').value = data.minAC;
+                document.getElementById('editMaxAC').value = data.maxAC;
+                document.getElementById('editMinMR').value = data.minMR;
+                document.getElementById('editMaxMR').value = data.maxMR;
+                document.getElementById('editMinDC').value = data.minDC;
+                document.getElementById('editMaxDC').value = data.maxDC;
+                document.getElementById('editMinMC').value = data.minMC;
+                document.getElementById('editMaxMC').value = data.maxMC;
+                document.getElementById('editMinSC').value = data.minSC;
+                document.getElementById('editMaxSC').value = data.maxSC;
+                document.getElementById('editAccuracy').value = data.accuracy;
+                document.getElementById('editAgility').value = data.agility;
+
+                // Show modal
+                new bootstrap.Modal(document.getElementById('monsterModal')).show();
+            } else {
+                ToastManager.error('加载怪物信息失败: ' + result.message);
+            }
+        })
+        .catch(error => {
+            ToastManager.error('请求失败: ' + error.message);
+        });
+}
+
+// ============ 3.0.0.87 召唤怪物：按名字搜索选怪 ============
+let spawnSearchTimer = null;
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('spawnMonsterSearch');
+    const list = document.getElementById('spawnMonsterResults');
+    if (!input || !list) return;
+
+    input.addEventListener('input', function () {
+        clearTimeout(spawnSearchTimer);
+        const kw = this.value.trim();
+        document.getElementById('spawnMonsterIndex').value = '';
+        const picked = document.getElementById('spawnMonsterPicked');
+        if (kw.length === 0) {
+            list.innerHTML = '';
+            if (picked) picked.textContent = '未选择怪物';
+            return;
+        }
+        if (picked) picked.textContent = '搜索中…';
+        spawnSearchTimer = setTimeout(function () {
+            fetch('/Monsters?handler=SearchMonsters&q=' + encodeURIComponent(kw) + '&limit=40', { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(res => {
+                    list.innerHTML = '';
+                    if (!res || !res.success) {
+                        if (picked) picked.textContent = '搜索失败：' + ((res && res.message) || '接口异常');
+                        return;
+                    }
+                    const arr = res.data || [];
+                    arr.forEach(m => {
+                        const o = document.createElement('option');
+                        o.value = m.index;
+                        o.textContent = m.name + ' [' + m.index + '] Lv' + m.level + (m.isBoss ? ' BOSS' : '');
+                        list.appendChild(o);
+                    });
+                    if (arr.length === 0) {
+                        if (picked) picked.textContent = '没有匹配「' + kw + '」的怪物';
+                    } else {
+                        if (picked) picked.textContent = '共 ' + arr.length + ' 条，点一条选中';
+                        if (arr.length === 1) {
+                            list.selectedIndex = 0;
+                            list.dispatchEvent(new Event('change'));
+                        }
+                    }
+                })
+                .catch(() => { if (picked) picked.textContent = '搜索请求失败（检查后台是否已重启到新版本）'; });
+        }, 250);
+    });
+
+    list.addEventListener('change', function () {
+        const opt = list.options[list.selectedIndex];
+        if (!opt || !opt.value) return;
+        document.getElementById('spawnMonsterIndex').value = opt.value;
+        document.getElementById('spawnMonsterPicked').textContent = '已选：' + opt.textContent;
+    });
+});
+
+// ============ 3.0.0.87 掉落配置（怪物侧）============
+let curDropMonsterIndex = 0;
+let curDropMonsterName = '';
+let dropItemSearchTimer = null;
+
+function openMonsterDropModal(monsterIndex, monsterName) {
+    curDropMonsterIndex = parseInt(monsterIndex, 10) || 0;
+    curDropMonsterName = monsterName || '';
+    document.getElementById('monsterDropTitle').textContent = curDropMonsterName + ' [' + curDropMonsterIndex + ']';
+    document.getElementById('monsterDropHint').textContent = '-';
+    document.getElementById('dropItemSearch').value = '';
+    document.getElementById('dropItemResults').innerHTML = '';
+    document.getElementById('monsterDropBody').innerHTML =
+        '<tr><td colspan="10" class="text-center text-muted py-3">加载中…</td></tr>';
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('monsterDropModal')).show();
+    loadMonsterDrops();
+}
+
+function rarityBadge(r) {
+    if (r === 2) return '<span class="badge bg-warning text-dark">稀世</span>';
+    if (r === 1) return '<span class="badge bg-info text-dark">高级</span>';
+    return '<span class="badge bg-secondary">普通</span>';
+}
+
+function loadMonsterDrops() {
+    const body = document.getElementById('monsterDropBody');
+    fetch(`/Monsters?handler=MonsterDrops&monsterIndex=${curDropMonsterIndex}`, { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(res => {
+            if (!res || !res.success) {
+                body.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-3">' + escapeHtml((res && res.message) || '加载失败') + '</td></tr>';
+                return;
+            }
+            const drops = res.data.drops || [];
+            document.getElementById('monsterDropHint').textContent = '共掉 ' + drops.length + ' 种物品';
+            if (drops.length === 0) {
+                body.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3">这个怪目前什么都没设，用上方搜索添加。</td></tr>';
+                return;
+            }
+            body.innerHTML = drops.map(x => `
+                <tr data-item-index="${x.itemIndex}">
+                    <td><code>${x.itemIndex}</code></td>
+                    <td>${escapeHtml(x.itemName)}</td>
+                    <td><small class="text-muted">${escapeHtml(x.itemType)}</small></td>
+                    <td>${rarityBadge(x.itemRarity)}</td>
+                    <td><input type="number" class="form-control form-control-sm dchance" style="min-width:150px;" value="${x.chance}" min="1" onchange="saveMonsterDropRow(${x.itemIndex})"></td>
+                    <td><input type="number" class="form-control form-control-sm damount" value="${x.amount}" min="1" onchange="saveMonsterDropRow(${x.itemIndex})"></td>
+                    <td><input type="number" class="form-control form-control-sm dset" value="${x.dropSet}" min="0" onchange="saveMonsterDropRow(${x.itemIndex})"></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input dpartonly" ${x.partOnly ? 'checked' : ''} onchange="saveMonsterDropRow(${x.itemIndex})"></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input deaster" ${x.easter ? 'checked' : ''} onchange="saveMonsterDropRow(${x.itemIndex})"></td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteMonsterDropRow(${x.itemIndex}, '${escapeHtml(x.itemName).replace(/'/g, '')}')">
+                            <i class="bi bi-trash"></i> 删除
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        })
+        .catch(e => {
+            body.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-3">请求失败: ' + escapeHtml(e.message) + '</td></tr>';
+        });
+}
+
+function saveMonsterDropRow(itemIndex) {
+    const tr = document.querySelector('#monsterDropBody tr[data-item-index="' + itemIndex + '"]');
+    if (!tr) return;
+    const params = new URLSearchParams();
+    params.set('monsterIndex', curDropMonsterIndex);
+    params.set('itemIndex', itemIndex);
+    params.set('chance', tr.querySelector('.dchance').value || '1');
+    params.set('amount', tr.querySelector('.damount').value || '1');
+    params.set('dropSet', tr.querySelector('.dset').value || '0');
+    params.set('partOnly', tr.querySelector('.dpartonly').checked);
+    params.set('easter', tr.querySelector('.deaster').checked);
+
+    fetch('/Monsters?handler=SaveMonsterDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) ToastManager.success(res.message || '已保存');
+            else ToastManager.error((res && res.message) || '保存失败');
+        })
+        .catch(e => ToastManager.error('保存失败: ' + e.message));
+}
+
+function deleteMonsterDropRow(itemIndex, itemName) {
+    if (!confirm('确定删除「' + curDropMonsterName + '」掉「' + itemName + '」的记录？')) return;
+    const params = new URLSearchParams();
+    params.set('monsterIndex', curDropMonsterIndex);
+    params.set('itemIndex', itemIndex);
+    fetch('/Monsters?handler=DeleteMonsterDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) { ToastManager.success(res.message || '已删除'); loadMonsterDrops(); }
+            else ToastManager.error((res && res.message) || '删除失败');
+        })
+        .catch(e => ToastManager.error('删除失败: ' + e.message));
+}
+
+function addMonsterDrop() {
+    const sel = document.getElementById('dropItemResults');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) { ToastManager.warning('请先在搜索框输入物品名字并选中结果'); return; }
+
+    const params = new URLSearchParams();
+    params.set('monsterIndex', curDropMonsterIndex);
+    params.set('itemIndex', opt.value);
+    params.set('chance', document.getElementById('dropItemNewChance').value || '1');
+    params.set('amount', document.getElementById('dropItemNewAmount').value || '1');
+    params.set('dropSet', document.getElementById('dropItemNewSet').value || '0');
+    params.set('partOnly', document.getElementById('dropItemNewPartOnly').checked);
+    params.set('easter', document.getElementById('dropItemNewEaster').checked);
+
+    fetch('/Monsters?handler=SaveMonsterDrop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: params.toString()
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) {
+                ToastManager.success(res.message || '已添加');
+                document.getElementById('dropItemSearch').value = '';
+                document.getElementById('dropItemResults').innerHTML = '';
+                loadMonsterDrops();
+            } else {
+                ToastManager.error((res && res.message) || '添加失败');
+            }
+        })
+        .catch(e => ToastManager.error('添加失败: ' + e.message));
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const search = document.getElementById('dropItemSearch');
+    if (!search) return;
+    const list = document.getElementById('dropItemResults');
+    search.addEventListener('input', function () {
+        clearTimeout(dropItemSearchTimer);
+        const kw = this.value.trim();
+        if (kw.length === 0) { list.innerHTML = ''; return; }
+        dropItemSearchTimer = setTimeout(function () {
+            fetch('/Monsters?handler=SearchItems&q=' + encodeURIComponent(kw) + '&limit=40', { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(res => {
+                    if (!res || !res.success) return;
+                    list.innerHTML = '';
+                    (res.data || []).forEach(i => {
+                        const o = document.createElement('option');
+                        o.value = i.index;
+                        const rar = i.rarity === 2 ? '稀世' : (i.rarity === 1 ? '高级' : '普通');
+                        o.textContent = i.name + ' [' + i.index + '] ' + i.type + ' · ' + rar;
+                        list.appendChild(o);
+                    });
+                    if ((res.data || []).length === 0) {
+                        const o = document.createElement('option');
+                        o.value = '';
+                        o.textContent = '无匹配物品';
+                        list.appendChild(o);
+                    }
+                })
+                .catch(() => { });
+        }, 250);
+    });
+
+    list.addEventListener('change', function () {
+        const opt = list.options[list.selectedIndex];
+        if (!opt || !opt.value) return;
+    });
+});
+</script>
+}

@@ -1,0 +1,181 @@
+@page
+@model ShopModel
+@{
+    ViewData["Title"] = "商城管理";
+    ViewData["ActivePage"] = "Shop";
+}
+
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">商城管理</h4>
+            <small class="text-muted-custom">直接增删改游戏内商城商品（StoreInfo），改完点右上角“保存并生效”写库</small>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-info alert-dismissible fade show" role="alert">
+        @Model.Message
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- 新增商品 -->
+<div class="card mb-4">
+    <div class="card-header bg-success text-white">
+        <i class="bi bi-plus-circle"></i> 新增商品
+    </div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Create" class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label">物品ID</label>
+                <input type="number" class="form-control" name="itemIndex" required min="1" placeholder="如 1234">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">金币价</label>
+                <input type="number" class="form-control" name="price" value="0" min="0">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">猎币价（0=用金币价）</label>
+                <input type="number" class="form-control" name="huntGoldPrice" value="0" min="0">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">分类标签</label>
+                <input type="text" class="form-control" name="filter" placeholder="如 消耗品 / 装备">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">时长(秒)</label>
+                <input type="number" class="form-control" name="duration" value="0" min="0" title="0=永久">
+            </div>
+            <div class="col-md-1 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="available" value="true" id="newAvailable" checked>
+                    <label class="form-check-label" for="newAvailable">上架</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-plus-lg"></i> 添加
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 查物品ID -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-search"></i> 查物品ID（不知道物品ID时先在这里搜）
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3 mb-3">
+            <div class="col-md-6">
+                <input type="text" class="form-control" name="ItemSearch" value="@Model.ItemSearch" placeholder="输入物品名称关键字，如 屠龙 / 药水">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-search"></i> 查物品
+                </button>
+            </div>
+        </form>
+        @if (Model.ItemMatches.Count > 0)
+        {
+            <div class="table-responsive" style="max-height:260px;overflow:auto;">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th style="width:100px;">物品ID</th><th>物品名称</th></tr></thead>
+                    <tbody>
+                        @foreach (var it in Model.ItemMatches)
+                        {
+                            <tr><td><code>@it.Index</code></td><td>@it.ItemName</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- 商城列表 -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-shop"></i> 商城商品列表（共 @Model.Stores.Count 条）</span>
+        <form method="get" class="d-flex gap-2">
+            <input type="text" class="form-control form-control-sm" name="Keyword" value="@Model.Keyword" placeholder="按物品名/分类/ID筛选">
+            <button type="submit" class="btn btn-primary btn-sm">筛选</button>
+        </form>
+    </div>
+    <div class="card-body">
+        @if (Model.Stores.Count == 0)
+        {
+            <div class="text-muted-custom">暂无商品记录。</div>
+        }
+        else
+        {
+            foreach (var s in Model.Stores)
+            {
+                <div class="card mb-3 border-secondary">
+                    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                        <span>
+                            <span class="badge bg-secondary me-2">ID @s.Index</span>
+                            <strong>@s.ItemName</strong>
+                            <span class="text-muted-custom ms-2">（物品ID @s.ItemIndex）</span>
+                        </span>
+                        <span class="badge @(s.Available ? "bg-success" : "bg-danger")">@(s.Available ? "已上架" : "已下架")</span>
+                    </div>
+                    <div class="card-body py-2">
+                        <form method="post" asp-page-handler="Update" class="row g-2 align-items-end">
+                            <input type="hidden" name="storeIndex" value="@s.Index" />
+                            <div class="col-md-2">
+                                <label class="form-label mb-0 small">物品ID</label>
+                                <input type="number" class="form-control form-control-sm" name="itemIndex" value="@s.ItemIndex" min="1" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-0 small">金币价</label>
+                                <input type="number" class="form-control form-control-sm" name="price" value="@s.Price" min="0">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-0 small">猎币价</label>
+                                <input type="number" class="form-control form-control-sm" name="huntGoldPrice" value="@s.HuntGoldPrice" min="0">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-0 small">分类</label>
+                                <input type="text" class="form-control form-control-sm" name="filter" value="@s.Filter">
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label mb-0 small">时长</label>
+                                <input type="number" class="form-control form-control-sm" name="duration" value="@s.Duration" min="0" title="秒，0=永久">
+                            </div>
+                            <div class="col-md-1">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="available" value="true" id="av@s.Index" @(s.Available ? "checked" : "")>
+                                    <label class="form-check-label small" for="av@s.Index">上架</label>
+                                </div>
+                            </div>
+                            <div class="col-md-2 d-flex gap-1">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-save"></i> 保存
+                                </button>
+                            </div>
+                        </form>
+                        <div class="d-flex gap-2 mt-2">
+                            <form method="post" asp-page-handler="Toggle">
+                                <input type="hidden" name="storeIndex" value="@s.Index" />
+                                <button type="submit" class="btn btn-outline-warning btn-sm">
+                                    <i class="bi bi-toggle-on"></i> @(s.Available ? "下架" : "上架")
+                                </button>
+                            </form>
+                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('确定删除这条商城记录吗？');">
+                                <input type="hidden" name="storeIndex" value="@s.Index" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    <i class="bi bi-trash"></i> 删除
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>

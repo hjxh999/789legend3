@@ -1,0 +1,644 @@
+@page
+@model AccountsModel
+@{
+    ViewData["Title"] = "账户管理";
+    ViewData["ActivePage"] = "Accounts";
+}
+
+<!-- 粘性操作栏 -->
+<div class="page-action-bar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="mb-0">账户管理</h4>
+            <small class="text-muted-custom">
+                @if (!string.IsNullOrEmpty(Model.Keyword))
+                {
+                    <span>搜索到 @Model.TotalCount 个账户</span>
+                }
+                else
+                {
+                    <span>总计 @Model.TotalCount 个账户</span>
+                }
+            </small>
+        </div>
+        <form method="get" class="d-flex gap-2 flex-wrap">
+            <input type="text" name="keyword" class="form-control" placeholder="搜索邮箱或角色名..."
+                   value="@Model.Keyword" style="min-width: 250px;" />
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search"></i> 搜索
+            </button>
+            <a href="/Accounts" class="btn btn-outline-secondary" title="重置">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </form>
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted-custom small" id="selCount">已选 0 个</span>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btnBatchBan" disabled>
+                <i class="bi bi-lock-fill"></i> 批量封禁
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" id="btnBatchUnban" disabled>
+                <i class="bi bi-unlock"></i> 批量解封
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 批量封禁/解封提交载体（勾选结果在提交前动态填入） -->
+<form method="post" asp-page-handler="BatchSetBan" id="batchForm" class="d-none">
+    <input type="hidden" name="ban" id="batchBanFlag" value="true" />
+    <span id="batchEmailHolder"></span>
+</form>
+
+<div class="card table-scrollable-card">
+    <div class="card-body p-0">
+        @if (Model.Accounts.Count > 0)
+        {
+            <div class="table-responsive-wrapper">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 36px;">
+                                <input type="checkbox" class="form-check-input" id="chkAll" title="全选本页" />
+                            </th>
+                            <th>邮箱</th>
+                            <th>权限</th>
+                            <th>角色数</th>
+                            <th>元宝</th>
+                            <th>狩猎币</th>
+                            <th>状态</th>
+                            <th>最后登录</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <tr>
+                                @{
+                                    var isSelf = !string.IsNullOrEmpty(Model.CurrentUserEmail)
+                                        && string.Equals(account.Email, Model.CurrentUserEmail, System.StringComparison.OrdinalIgnoreCase);
+                                }
+                                <td>
+                                    @if (isSelf)
+                                    {
+                                        <input type="checkbox" class="form-check-input row-chk" value="@account.Email" disabled title="当前登录账户，不可批量操作" />
+                                    }
+                                    else
+                                    {
+                                        <input type="checkbox" class="form-check-input row-chk" value="@account.Email" />
+                                    }
+                                </td>
+                                <td>
+                                    <strong>@account.Email</strong>
+                                    @if (isSelf)
+                                    {
+                                        <span class="badge bg-info ms-1">当前登录</span>
+                                    }
+                                    @if (account.Characters.Count > 0)
+                                    {
+                                        <br />
+                                        <small class="text-muted">
+                                            @string.Join(", ", account.Characters.Where(c => !c.Deleted).Select(c => c.Name).Take(3))
+                                            @if (account.Characters.Count(c => !c.Deleted) > 3)
+                                            {
+                                                <span>...</span>
+                                            }
+                                        </small>
+                                    }
+                                </td>
+                                <td>
+                                    @{
+                                        var permClass = account.Permission switch
+                                        {
+                                            "SuperAdmin" => "bg-danger",
+                                            "Admin" => "bg-warning text-dark",
+                                            "Operator" => "bg-info",
+                                            "Supervisor" => "bg-primary",
+                                            _ => "bg-secondary"
+                                        };
+                                    }
+                                    <span class="badge @permClass">@account.Permission</span>
+                                </td>
+                                <td>@account.CharacterCount</td>
+                                <td>@account.GameGold.ToString("N0")</td>
+                                <td>@account.HuntGold.ToString("N0")</td>
+                                <td>
+                                    @if (account.Banned)
+                                    {
+                                        <span class="badge bg-danger">已封禁</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">正常</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (account.LastLogin != DateTime.MinValue)
+                                    {
+                                        @account.LastLogin.ToString("MM-dd HH:mm")
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">从未</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport">
+                                            操作
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow">
+                                            @if (account.Banned)
+                                            {
+                                                <li>
+                                                    <form method="post" asp-page-handler="Unban" class="d-inline">
+                                                        <input type="hidden" name="email" value="@account.Email" />
+                                                        <button type="submit" class="dropdown-item text-success">
+                                                            <i class="bi bi-unlock me-2"></i>解除封禁
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            }
+                                            else
+                                            {
+                                                <li>
+                                                    <form method="post" asp-page-handler="Ban" class="d-inline">
+                                                        <input type="hidden" name="email" value="@account.Email" />
+                                                        <button type="submit" class="dropdown-item text-danger">
+                                                            <i class="bi bi-lock me-2"></i>封禁账户
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            }
+                                            <li><hr class="dropdown-divider" /></li>
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#goldModal"
+                                                        data-email="@account.Email" data-gold="@account.GameGold">
+                                                    <i class="bi bi-coin me-2"></i>修改元宝
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#permModal"
+                                                        data-email="@account.Email" data-permission="@account.PermissionValue">
+                                                    <i class="bi bi-shield-check me-2"></i>修改权限
+                                                </button>
+                                            </li>
+                                            <li><hr class="dropdown-divider" /></li>
+                                            <li>
+                                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#resetPwdModal"
+                                                        data-email="@account.Email">
+                                                    <i class="bi bi-key me-2"></i>重置密码
+                                                </button>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-inbox display-1"></i>
+                <p class="mt-3 mb-0">
+                    @if (!string.IsNullOrEmpty(Model.Keyword))
+                    {
+                        <span>没有找到匹配 "@Model.Keyword" 的账户</span>
+                    }
+                    else
+                    {
+                        <span>暂无账户数据</span>
+                    }
+                </p>
+            </div>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.GeneratedPassword))
+    {
+        <div class="alert alert-success mt-3">
+            <i class="bi bi-key me-1"></i>
+            新密码（<strong>只显示这一次</strong>，请立即复制保存，关闭后无法再查看）：
+            <code class="fs-6">@Model.GeneratedPassword</code>
+        </div>
+    }
+
+    @* 分页组件 *@
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer">
+            <nav>
+                <ul class="pagination pagination-sm mb-0 justify-content-center">
+                    @* 首页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="?PageNumber=1@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")" title="首页">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </a>
+                    </li>
+                    @* 上一页 *@
+                    <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" href="?PageNumber=@(Model.CurrentPage - 1)@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")" title="上一页">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+
+                    @* 第一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage > 3)
+                    {
+                        <li class="page-item">
+                            <a class="page-link" href="?PageNumber=1@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")">1</a>
+                        </li>
+                        @if (Model.CurrentPage > 4)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                    }
+
+                    @* 当前页前后各2页 *@
+                    @for (int i = Math.Max(1, Model.CurrentPage - 2); i <= Math.Min(Model.TotalPages, Model.CurrentPage + 2); i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" href="?PageNumber=@i@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")">@i</a>
+                        </li>
+                    }
+
+                    @* 最后一页（如果不在显示范围内） *@
+                    @if (Model.CurrentPage < Model.TotalPages - 2)
+                    {
+                        @if (Model.CurrentPage < Model.TotalPages - 3)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                        <li class="page-item">
+                            <a class="page-link" href="?PageNumber=@Model.TotalPages@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")">@Model.TotalPages</a>
+                        </li>
+                    }
+
+                    @* 下一页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="?PageNumber=@(Model.CurrentPage + 1)@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")" title="下一页">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                    @* 末页 *@
+                    <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                        <a class="page-link" href="?PageNumber=@Model.TotalPages@(string.IsNullOrEmpty(Model.Keyword) ? "" : $"&Keyword={Model.Keyword}")" title="末页">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="text-center mt-2">
+                    <small class="text-muted">第 @Model.CurrentPage / @Model.TotalPages 页，共 @Model.TotalCount 个账户，每页 @Model.PageSize 条</small>
+                </div>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- 修改元宝 Modal -->
+<div class="modal fade" id="goldModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="ModifyGold">
+                <div class="modal-header">
+                    <h5 class="modal-title">修改元宝</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="email" id="goldModalEmail" />
+                    <div class="mb-3">
+                        <label class="form-label">账户</label>
+                        <input type="text" class="form-control" id="goldModalEmailDisplay" readonly />
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label">元宝 <span class="text-muted-custom small">（直接改成这个数）</span></label>
+                        <input type="number" class="form-control form-control-lg" id="goldModalCurrent"
+                               name="targetGold" min="0" max="2000000000" step="1"
+                               inputmode="numeric" autocomplete="off" required />
+                    </div>
+                    <div class="small text-muted-custom mb-2">
+                        当前：<span id="goldModalCurrentHint">-</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary gold-step" data-add="1000">+1000</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary gold-step" data-add="10000">+1万</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary gold-step" data-add="100000">+10万</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary gold-step" data-add="-1000">-1000</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary gold-step" data-add="-10000">-1万</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger gold-step" data-set="0">清零</button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">确认修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 修改权限 Modal -->
+<div class="modal fade" id="permModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="SetPermission">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-shield-check me-2"></i>修改账户权限</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="email" id="permModalEmail" />
+                    <div class="mb-3">
+                        <label class="form-label">账户</label>
+                        <input type="text" class="form-control" id="permModalEmailDisplay" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">选择权限等级</label>
+                        <select class="form-select" name="permission" id="permModalSelect">
+                            @foreach (var perm in Model.PermissionLevels)
+                            {
+                                <option value="@perm.Value">@perm.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        <strong>警告：</strong>修改权限后立即生效，需要 SuperAdmin 权限。
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning">确认修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 重置密码 Modal -->
+<div class="modal fade" id="resetPwdModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="ResetPassword" id="resetPwdForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-key me-2"></i>重置账户密码</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="email" id="resetPwdEmail" />
+                    <div class="mb-3">
+                        <label class="form-label">账户</label>
+                        <input type="text" class="form-control" id="resetPwdEmailDisplay" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="resetMode" id="resetManual" value="manual" checked onchange="toggleResetMode()" />
+                            <label class="form-check-label" for="resetManual">手动设置新密码（至少 6 位）</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="resetMode" id="resetRandom" value="random" onchange="toggleResetMode()" />
+                            <label class="form-check-label" for="resetRandom">生成随机密码（避开易混淆字符，只展示这一次）</label>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="resetManualBox">
+                        <label class="form-label">新密码</label>
+                        <input type="text" class="form-control" name="newPassword" id="resetPwdInput" minlength="6" maxlength="32" autocomplete="off" />
+                    </div>
+                    <input type="hidden" name="random" id="resetRandomFlag" value="false" />
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        重置后<strong>旧密码立即失效</strong>，该账号需用新密码登录；操作需要 Admin 权限。
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">确认重置</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div class="toast show" role="alert">
+            <div class="toast-header">
+                <i class="bi bi-info-circle me-2 text-primary"></i>
+                <strong class="me-auto">操作结果</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body">
+                @Model.Message
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    // 保留当前搜索条件与页码：给所有 POST 表单补隐藏域，避免操作后列表被重置成单条
+    (function () {
+        var kw = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Keyword ?? ""));
+        var pn = "@Model.PageNumber";
+        document.querySelectorAll('form[method="post"]').forEach(function (f) {
+            if (!f.querySelector('input[name="keyword"]')) {
+                var a = document.createElement('input');
+                a.type = 'hidden'; a.name = 'keyword'; a.value = kw;
+                f.appendChild(a);
+            }
+            if (!f.querySelector('input[name="pageNumber"]')) {
+                var b = document.createElement('input');
+                b.type = 'hidden'; b.name = 'pageNumber'; b.value = pn;
+                f.appendChild(b);
+            }
+        });
+    })();
+
+    // 批量封禁 / 解封：勾选 → 计数 → 确认 → 提交
+    (function () {
+        var rows = document.querySelectorAll('.row-chk');
+        var all = document.getElementById('chkAll');
+        var out = document.getElementById('selCount');
+        var btnBan = document.getElementById('btnBatchBan');
+        var btnUnban = document.getElementById('btnBatchUnban');
+        if (!rows.length) return;
+
+        function picked() {
+            return Array.prototype.filter.call(rows, function (c) { return c.checked; });
+        }
+
+        function refresh() {
+            var sel = picked();
+            if (out) out.textContent = '已选 ' + sel.length + ' 个';
+            if (btnBan) btnBan.disabled = sel.length === 0;
+            if (btnUnban) btnUnban.disabled = sel.length === 0;
+            if (all) {
+                all.checked = sel.length > 0 && sel.length === rows.length;
+                all.indeterminate = sel.length > 0 && sel.length < rows.length;
+            }
+        }
+
+        if (all) {
+            all.addEventListener('change', function () {
+                Array.prototype.forEach.call(rows, function (c) {
+                    if (!c.disabled) c.checked = all.checked;
+                });
+                refresh();
+            });
+        }
+        Array.prototype.forEach.call(rows, function (c) { c.addEventListener('change', refresh); });
+
+        function submitBatch(ban) {
+            var sel = picked();
+            if (!sel.length) return;
+            var names = sel.map(function (c) { return c.value; });
+            var tip = names.slice(0, 5).join('、') + (names.length > 5 ? ' 等 ' : '');
+            var verb = ban ? '封禁' : '解封';
+            if (!confirm('确定' + verb + '选中的 ' + names.length + ' 个账户吗？\n' + tip)) return;
+
+            var holder = document.getElementById('batchEmailHolder');
+            holder.innerHTML = '';
+            names.forEach(function (n) {
+                var i = document.createElement('input');
+                i.type = 'hidden'; i.name = 'emails'; i.value = n;
+                holder.appendChild(i);
+            });
+            document.getElementById('batchBanFlag').value = ban ? 'true' : 'false';
+            document.getElementById('batchForm').submit();
+        }
+
+        if (btnBan) btnBan.addEventListener('click', function () { submitBatch(true); });
+        if (btnUnban) btnUnban.addEventListener('click', function () { submitBatch(false); });
+        refresh();
+    })();
+
+    // 高危操作二次确认：封禁 / 改元宝 / 改权限 / 重置密码
+    (function () {
+        function ask(msg) { return window.confirm(msg); }
+        function val(form, sel) {
+            var el = form.querySelector(sel);
+            return el ? el.value : '';
+        }
+
+        document.querySelectorAll('form[action*="handler=Ban"]').forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                var em = val(f, 'input[name="email"]');
+                if (!ask('确定封禁账户「' + em + '」吗？封禁后该账户将无法登录。')) e.preventDefault();
+            });
+        });
+
+        var goldForm = document.querySelector('form[action*="handler=ModifyGold"]');
+        if (goldForm) {
+            goldForm.addEventListener('submit', function (e) {
+                var em = val(goldForm, 'input[name="email"]');
+                var tg = val(goldForm, 'input[name="targetGold"]');
+                if (tg === '') return;   // 交给浏览器原生 required 提示
+                var old = (document.getElementById('goldModalCurrentHint') || {}).textContent || '-';
+                if (!ask('确定把账户「' + em + '」的元宝改为 ' + tg + ' 吗？\n（当前 ' + old + '）')) e.preventDefault();
+            });
+        }
+
+        var permForm = document.querySelector('form[action*="handler=SetPermission"]');
+        if (permForm) {
+            permForm.addEventListener('submit', function (e) {
+                var em = val(permForm, 'input[name="email"]');
+                var sel = permForm.querySelector('select[name="permission"]');
+                var txt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+                if (!ask('确定把账户「' + em + '」的权限改为「' + txt + '」吗？')) e.preventDefault();
+            });
+        }
+
+        var pwdForm = document.getElementById('resetPwdForm');
+        if (pwdForm) {
+            pwdForm.addEventListener('submit', function (e) {
+                if (e.defaultPrevented) return;
+                if (!ask('确定重置该账户的密码吗？旧密码将立即失效。')) e.preventDefault();
+            });
+        }
+    })();
+
+    // 元宝 Modal 数据填充
+    var goldModal = document.getElementById('goldModal');
+    goldModal.addEventListener('show.bs.modal', function (event) {
+        var button = event.relatedTarget;
+        var email = button.getAttribute('data-email');
+        var gold = button.getAttribute('data-gold');
+
+        document.getElementById('goldModalEmail').value = email;
+        document.getElementById('goldModalEmailDisplay').value = email;
+        document.getElementById('goldModalCurrent').value = gold;
+        document.getElementById('goldModalCurrentHint').textContent = gold;
+    });
+
+    // 元宝快捷加减：只改输入框里的数，最终仍按“改成这个数”提交
+    goldModal.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.gold-step') : null;
+        if (!btn) return;
+
+        var input = document.getElementById('goldModalCurrent');
+        var cur = parseInt(input.value, 10);
+        if (!isFinite(cur)) cur = 0;
+
+        if (btn.hasAttribute('data-set')) {
+            cur = parseInt(btn.getAttribute('data-set'), 10) || 0;
+        } else {
+            cur += parseInt(btn.getAttribute('data-add'), 10) || 0;
+        }
+
+        if (cur < 0) cur = 0;
+        input.value = cur;
+        input.focus();
+    });
+
+    // 权限 Modal 数据填充
+    var permModal = document.getElementById('permModal');
+    permModal.addEventListener('show.bs.modal', function (event) {
+        var button = event.relatedTarget;
+        var email = button.getAttribute('data-email');
+        var permission = button.getAttribute('data-permission');
+
+        document.getElementById('permModalEmail').value = email;
+        document.getElementById('permModalEmailDisplay').value = email;
+        document.getElementById('permModalSelect').value = permission;
+    });
+
+    // 重置密码 Modal 数据填充
+    var resetPwdModal = document.getElementById('resetPwdModal');
+    resetPwdModal.addEventListener('show.bs.modal', function (event) {
+        var button = event.relatedTarget;
+        var email = button.getAttribute('data-email');
+        document.getElementById('resetPwdEmail').value = email;
+        document.getElementById('resetPwdEmailDisplay').value = email;
+        document.getElementById('resetPwdInput').value = '';
+        document.getElementById('resetManual').checked = true;
+        toggleResetMode();
+    });
+
+    function toggleResetMode() {
+        var random = document.getElementById('resetRandom').checked;
+        document.getElementById('resetRandomFlag').value = random ? 'true' : 'false';
+        document.getElementById('resetManualBox').style.display = random ? 'none' : 'block';
+        document.getElementById('resetPwdInput').required = !random;
+    }
+
+    document.getElementById('resetPwdForm').addEventListener('submit', function (e) {
+        if (!document.getElementById('resetRandom').checked) {
+            var v = document.getElementById('resetPwdInput').value.trim();
+            if (v.length < 6) { e.preventDefault(); alert('新密码至少 6 位'); }
+        }
+    });
+
+    // 自动隐藏 Toast
+    setTimeout(function() {
+        var toasts = document.querySelectorAll('.toast');
+        toasts.forEach(function(toast) {
+            var bsToast = new bootstrap.Toast(toast);
+            bsToast.hide();
+        });
+    }, 3000);
+</script>
+}

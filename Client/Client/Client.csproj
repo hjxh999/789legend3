@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProductVersion>8.0.30703</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{96CA9837-F7B2-4835-BCF9-40D8C8D4981E}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Client</RootNamespace>
+    <AssemblyName>Legend</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <TargetFrameworkProfile />
+    <!-- 3.0.0.107-C25：清单必须真正编进 exe，否则 dpiAware 不生效。
+         原来只有下面的 <None Include>，那是当普通文件处理，进程仍是 DPI 不感知，
+         在 125% 缩放下会被 Windows 整体位图放大 1.25 倍（1920 变 2400，画面发虚）。 -->
+    <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>default</LangVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>Release\Client\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Legend.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup>
+    <SignAssembly>false</SignAssembly>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AssemblyOriginatorKeyFile>
+    </AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>..\..\..\..\Desktop\Client\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>default</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <OutputPath>bin\x64\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>bin\debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>default</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+    <WarningLevel>3</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
+    <OutputPath>bin\release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <StartupObject>Client.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SlimDX, Version=4.0.13.43, Culture=neutral, PublicKeyToken=b1b0c32fd1ffe4f9, processorArchitecture=x86">
+      <HintPath>Lib\SlimDX.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Controls\DXInputWindow.cs" />
+    <Compile Include="Controls\DXItemAmountWindow.cs" />
+    <Compile Include="Controls\DXAnimatedControl.cs" />
+    <Compile Include="Controls\DXButton.cs" />
+    <Compile Include="Controls\DXCheckBox.cs" />
+    <Compile Include="Controls\DXColourControl.cs" />
+    <Compile Include="Controls\DXComboBox.cs" />
+    <Compile Include="Controls\DXConfigWindow.cs" />
+    <Compile Include="Controls\DXControl.cs" />
+    <Compile Include="Controls\DXKeyBindWindow.cs" />
+    <Compile Include="Controls\DXListBox.cs" />
+    <Compile Include="Controls\DXListView.cs" />
+    <Compile Include="Controls\DXNumberTextBox.cs" />
+    <Compile Include="Controls\DXVScrollBar.cs" />
+    <Compile Include="Envir\CConnection.cs" />
+    <Compile Include="Envir\CEnvir.cs" />
+    <Compile Include="Envir\Config.cs" />
+    <Compile Include="Envir\LanDetect.cs" />
+    <Compile Include="Envir\DXManager.cs" />
+    <Compile Include="Envir\DXSound.cs" />
+    <Compile Include="Envir\DXSoundManager.cs" />
+    <Compile Include="Envir\QuadRenderer.cs" />
+    <Compile Include="Envir\Translations\ChineseMessages.cs" />
+    <Compile Include="Envir\Translations\EnglishMessages.cs" />
+    <Compile Include="Envir\Translations\StringMessages.cs" />
+    <Compile Include="Models\Heap.cs" />
+    <Compile Include="Models\IHeapItem.cs" />
+    <Compile Include="Models\MirLibrary.cs" />
+    <Compile Include="Models\DamageInfo.cs" />
+    <Compile Include="Models\ItemObject.cs" />
+    <Compile Include="Models\MapObject.cs" />
+    <Compile Include="Models\MirEffect.cs" />
+    <Compile Include="Models\MirProjectile.cs" />
+    <Compile Include="Models\MonsterObject.cs" />
+    <Compile Include="Models\Node.cs" />
+    <Compile Include="Models\NPCObject.cs" />
+    <Compile Include="Models\ObjectAction.cs" />
+    <Compile Include="Models\PathFinder.cs" />
+    <Compile Include="Models\PlayerObject.cs" />
+    <Compile Include="Models\SpellObject.cs" />
+    <Compile Include="Models\UserObject.cs" />
+    <Compile Include="Controls\DXImageControl.cs" />
+    <Compile Include="Controls\DXItemCell.cs" />
+    <Compile Include="Controls\DXItemGrid.cs" />
+    <Compile Include="Controls\DXLabel.cs" />
+    <Compile Include="Controls\DXMessageBox.cs" />
+    <Compile Include="Controls\DXNumberBox.cs" />
+    <Compile Include="Controls\DXScene.cs" />
+    <Compile Include="Controls\DXTabControl.cs" />
+    <Compile Include="Controls\DXTextBox.cs" />
+    <Compile Include="Controls\DXWindow.cs" />
+    <Compile Include="Bootstrap.cs" />
+    <Compile Include="FullClient.cs" />
+    <Compile Include="FullCheck.cs" />
+    <Compile Include="UpdateProgressForm.cs" />
+    <Compile Include="ClientBoot.cs" />
+    <Compile Include="Diag.cs" />
+    <Compile Include="ClientIntegrity.cs" />
+    <Compile Include="ClientManifest.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="Scenes\GameScene.cs" />
+    <Compile Include="Scenes\LoginScene.cs" />
+    <Compile Include="Scenes\SelectScene.cs" />
+    <Compile Include="Scenes\Views\BeltDialog.cs" />
+    <Compile Include="Scenes\Views\BigMapDialog.cs" />
+    <Compile Include="Scenes\Views\BigPatchDialog.cs" />
+    <Compile Include="Scenes\Views\BuffDialog.cs" />
+    <Compile Include="Scenes\Views\CharacterDialog.cs" />
+    <Compile Include="Scenes\Views\ChatOptionsDialog.cs" />
+    <Compile Include="Scenes\Views\ChatTextBox.cs" />
+    <Compile Include="Scenes\Views\ChatTab.cs" />
+    <Compile Include="Scenes\Views\CompanionDialog.cs" />
+    <Compile Include="Scenes\Views\BlockDialog.cs" />
+    <Compile Include="Scenes\Views\EditCharacterDialog.cs" />
+    <Compile Include="Scenes\Views\FortuneCheckerDialog.cs" />
+    <Compile Include="Scenes\Views\CompanionHealthPanel.cs" />
+    <Compile Include="Scenes\Views\GuildDialog.cs" />
+    <Compile Include="Scenes\Views\InventoryDialog.cs" />
+    <Compile Include="Scenes\Views\MagicBarDialog.cs" />
+    <Compile Include="Scenes\Views\MailDialog.cs" />
+    <Compile Include="Scenes\Views\MarketPlaceDialog.cs" />
+    <Compile Include="Scenes\Views\GroupDialog.cs" />
+    <Compile Include="Scenes\Views\InspectDialog.cs" />
+    <Compile Include="Scenes\Views\InventoryDialog_.cs" />
+    <Compile Include="Scenes\Views\ExitDialog.cs" />
+    <Compile Include="Scenes\Views\MagicDialog.cs" />
+    <Compile Include="Scenes\Views\MainPanel.cs" />
+    <Compile Include="Scenes\Views\MapControl.cs" />
+    <Compile Include="Scenes\Views\MiniMapDialog.cs" />
+    <Compile Include="Scenes\Views\MonsterDialog.cs" />
+    <Compile Include="Scenes\Views\NPCDialog.cs" />
+    <Compile Include="Scenes\Views\QuestDialog.cs" />
+    <Compile Include="Scenes\Views\QuestTrackerDialog.cs" />
+    <Compile Include="Scenes\Views\RankingDialog.cs" />
+    <Compile Include="BuildVersion.cs" />
+    <Compile Include="ItemSideRule.cs" />
+    <Compile Include="Scenes\Views\StorageDialog.cs" />
+    <Compile Include="Scenes\Views\TradeDialog.cs" />
+    <Compile Include="TargetForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UserModels\ChatTabControlSetting.cs" />
+    <Compile Include="UserModels\ChatTabPageSetting.cs" />
+    <Compile Include="UserModels\WindowSetting.cs" />
+    <Compile Include="UserModels\KeyBindInfo.cs" />
+    <EmbeddedResource Include="UpdaterPayload.exe">
+      <LogicalName>Client.Updater.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\Library.dll">
+      <LogicalName>Client.Runtime.Library.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\SlimDX.dll">
+      <LogicalName>Client.Runtime.SlimDX.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\Microsoft.DirectX.dll">
+      <LogicalName>Client.Runtime.Microsoft.DirectX.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\Microsoft.DirectX.Direct3D.dll">
+      <LogicalName>Client.Runtime.Microsoft.DirectX.Direct3D.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\Microsoft.DirectX.Direct3DX.dll">
+      <LogicalName>Client.Runtime.Microsoft.DirectX.Direct3DX.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\ManagedSquish.dll">
+      <LogicalName>Client.Runtime.ManagedSquish.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="payload\NativeSquish_x86.dll">
+      <LogicalName>Client.Runtime.NativeSquish_x86.dll</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\btn_transfer.png">
+      <LogicalName>Client.UI.btn_transfer.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\btn_transfer_on.png">
+      <LogicalName>Client.UI.btn_transfer_on.png</LogicalName>
+    </EmbeddedResource>
+    <!-- 3.0.0.180-C297：师傅人物面板「尊」字做成小篆字形（开源自带小篆字库离线烘焙成 PNG，
+         不依赖玩家机器上装了什么字体）。 -->
+    <EmbeddedResource Include="Resources\master_seal_zun.png">
+      <LogicalName>Client.UI.master_seal_zun.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resources">
+      <LogicalName>Client.Properties.Resources.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="TargetForm.resources">
+      <LogicalName>Client.TargetForm.resources</LogicalName>
+    </EmbeddedResource>
+    <None Include="app.config" />
+    <None Include="packages.config" />
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <BootstrapperPackage Include=".NETFramework,Version=v4.8">
+      <Visible>False</Visible>
+    </BootstrapperPackage>
+    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
+      <Visible>False</Visible>
+    </BootstrapperPackage>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Legend.ico" />
+    <None Include="Resources\Legend.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Library"><HintPath>Lib\Library.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <PropertyGroup>
+    <GenerateTrustInfo>false</GenerateTrustInfo>
+    <GenerateSerializationAssemblies>Off</GenerateSerializationAssemblies></PropertyGroup>
+  
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <PreBuildEvent>tasklist | findstr /i "Legend.exe" &amp;&amp; taskkill /f /im Legend.exe || exit /b 0</PreBuildEvent>
+    <PostBuildEvent>xcopy /E /Y "$(TargetDir)*" "%USERPROFILE%\Mir3\DeployClient\"</PostBuildEvent>
+  </PropertyGroup>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>

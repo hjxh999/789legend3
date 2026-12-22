@@ -1,0 +1,4 @@
+[submodule "Library"]
+	path = Library
+	url = https://github.com/raphaelcheung/zircon-legend-library.git
+	branch = main

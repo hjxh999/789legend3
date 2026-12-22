@@ -1,0 +1,999 @@
+@page
+@model BotsModel
+@using Library
+@using Server.Envir
+@{
+    ViewData["Title"] = "假人（虚拟玩家）";
+    ViewData["ActivePage"] = "Bots";
+}
+
+<div id="botpage">
+    @Html.AntiForgeryToken()
+    <style>
+        #botpage .form-check-label { color: var(--color-text-primary); }
+        #botpage .dc-box { max-width: 96px; text-align: right; }
+        #gearModal .modal-dialog { max-width: 920px; }
+        #gearModal .gear-slot-name { color: var(--color-text-secondary); min-width: 92px; }
+        #gearModal .gear-stats { color: var(--color-text-primary); font-size: 0.82rem; }
+        #gearModal .gear-req { color: var(--color-text-secondary); font-size: 0.78rem; }
+        #gearModal .gear-empty { color: var(--color-text-muted); }
+        #gearModal .modal-body { max-height: 68vh; overflow-y: auto; }
+        #gearModal table td, #gearModal table th { vertical-align: middle; }
+        @@media (max-width: 768px) { #gearModal .modal-dialog { max-width: 95vw; } }
+    </style>
+
+    <div class="page-action-bar">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h4 class="mb-0">假人（虚拟玩家）</h4>
+                <small class="text-muted-custom">服务端自己培养的“在线玩家”：会走图、会打怪、会掉血死亡后回城复活，真人看到的就是普通玩家</small>
+            </div>
+            <div class="text-end">
+                <div class="small text-muted-custom">当前在线</div>
+                <div class="fs-4 fw-bold" id="onlineCount">@Model.OnlineCount <span class="fs-6 text-muted-custom">/ @Model.Bots.Count</span></div>
+                @if (!string.IsNullOrEmpty(BotManager.StartupProgressText))
+                {
+                    <div class="small text-muted-custom" id="startupProgress">基础假人放出进度 @BotManager.StartupProgressText</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div id="pageAlert"></div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert alert-@(Model.MessageType ?? "info") alert-dismissible fade show" role="alert">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="alert alert-warning">
+        <i class="bi bi-info-circle"></i>
+        <div class="small">
+            <strong>2.2 说明：</strong>假人使用中文传奇风昵称，全局唯一并持久化（<code>datas/BotNames.json</code>），重启后名字不变；每个真人上线后延迟刷新绑定假人，下线带走、重登按记录恢复同名同装备（<code>datas/BotBindings.json</code>）；低于“最低主动攻击等级”的真人不会被主动攻击，但被先攻击后可在反击时间窗内还手；满级假人自动转生。<br />
+            <strong>2.2.1：</strong>绑定假人跟随真人活动；主动 PK 黄名/红名；抢白名玩家正在打的怪（不打白名本人）；技能习得即满级；假人死亡不掉落任何装备，装备完整保留。<br />
+            <strong>3.0.0.106：</strong>绑定假人的<strong>等级和转生次数都跟随当前真人</strong>（真人几转，身边假人就是几转，名字颜色/属性/装备需求都按该转生计算）；绑定假人<strong>不再自己涨转生</strong>（满级也不会自动转），避免和真人脱节。真人下线时等级与转生写进档案，后台“转生”列重启后也不会恒为 0。<br />
+            <strong>账号：</strong>内部账号 <code>bot01@zircon.local</code> / <code>botb001@zircon.local</code>，在“账号管理”里可见。<br />
+            <strong>保存位置：</strong><code>datas/BotConfig.json</code>；每次保存先备份旧配置，保存后立即重建，<strong>不用重启服务器</strong>。
+        </div>
+    </div>
+
+    <form id="configForm" method="post" asp-page-handler="Save">
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-sliders"></i> 基本设置</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">启用假人</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="enabled" value="true" id="botEnabled" @(Model.Config.Enabled ? "checked" : "") />
+                            <label class="form-check-label" for="botEnabled">开启后按下面数量上线</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">基础假人数量（个）</label>
+                        <input class="form-control" type="number" name="count" min="0" max="50" value="@Model.Config.Count" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">等级</label>
+                        <input class="form-control" type="number" name="level" min="1" max="200" value="@Model.Config.Level" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">活动地图</label>
+                        <input class="form-control" type="text" name="mapName" value="@Model.Config.MapName" placeholder="留空=自动挑一张" />
+                        <small class="text-muted-custom">填中文名或文件名都行，如 比奇省</small>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                    <div class="col-md-3">
+                        <label class="form-label">职业轮换</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            @foreach (var c in Model.ClassOptions)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="classes" value="@c.Value" id="cls_@c.Value" @(Model.Config.Classes.Contains(c.Value) ? "checked" : "") />
+                                    <label class="form-check-label" for="cls_@c.Value">@c.Name</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">活动半径（格）</label>
+                        <input class="form-control" type="number" name="wanderRadius" min="4" max="200" value="@Model.Config.WanderRadius" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">死亡后复活等待（秒）</label>
+                        <input class="form-control" type="number" name="reviveDelaySeconds" min="1" max="600" value="@Model.Config.ReviveDelaySeconds" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-sword"></i> 打怪、PK 与装备（2.1 真实战力）</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">主动打怪</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="attackMonsters" value="true" id="botAttack" @(Model.Config.AttackMonsters ? "checked" : "") />
+                            <label class="form-check-label" for="botAttack">关闭=只走路不打怪</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">找怪距离（格）</label>
+                        <input class="form-control" type="number" name="maxTargetDistance" min="1" max="30" value="@Model.Config.MaxTargetDistance" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">只打不高于自身等级（怪）</label>
+                        <input class="form-control" type="number" name="maxTargetLevelGap" min="0" max="100" value="@Model.Config.MaxTargetLevelGap" />
+                        <small class="text-muted-custom">+ 这么多级以内的怪</small>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">只打不高于自身等级（真人）</label>
+                        <input class="form-control" type="number" name="pvPMaxLevelGap" min="0" max="100" value="@Model.Config.PvPMaxLevelGap" />
+                        <small class="text-muted-custom">+ 这么多级以内的真人</small>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                    <div class="col-md-3">
+                        <label class="form-label">对真人出手（全体伤害）</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="attackPlayers" value="true" id="botPvP" @(Model.Config.AttackPlayers ? "checked" : "") />
+                            <label class="form-check-label" for="botPvP">假人按 All 模式，遇到真人也打</label>
+                        </div>
+                        <small class="text-muted-custom">真人要还手，自己把攻击模式切到“全体”即可</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">自动捡装备 / 换装</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="pickUpItems" value="true" id="botLoot" @(Model.Config.PickUpItems ? "checked" : "") />
+                            <label class="form-check-label" for="botLoot">捡地上更好的装备并当场换上</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">捡装备范围（格）</label>
+                        <input class="form-control" type="number" name="lootRadius" min="1" max="12" value="@Model.Config.LootRadius" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">上线发放真实装备</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="starterGear" value="true" id="botGear" @(Model.Config.StarterGear ? "checked" : "") />
+                            <label class="form-check-label" for="botGear">按等级挑当前能穿的最强装备</label>
+                        </div>
+                        <small class="text-muted-custom">勾选=挑当前等级能穿的最强装备；取消勾选=所有等级装备里随机发放（会出现低级装备）。战力=装备+等级，无虚拟补正</small>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                    <div class="col-md-3">
+                        <label class="form-label">附近说话</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="chat" value="true" id="botChat" @(Model.Config.Chat ? "checked" : "") />
+                            <label class="form-check-label" for="botChat">开启后按间隔随机说一句</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">说话间隔（秒）</label>
+                        <input class="form-control" type="number" name="chatIntervalSeconds" min="30" value="@Model.Config.ChatIntervalSeconds" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-people"></i> 2.2：低等级保护与真人动态匹配</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">最低主动攻击等级</label>
+                        <input class="form-control" type="number" name="minTargetPlayerLevel" min="0" max="200" value="@Model.Config.MinTargetPlayerLevel" />
+                        <small class="text-muted-custom">白名真人低于该等级不被主动攻击；黄/红名不受此限；被先攻击仍可在反击窗内还手</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">真人上线延迟（秒）</label>
+                        <input class="form-control" type="number" name="playerSpawnDelaySeconds" min="0" max="600" value="@Model.Config.PlayerSpawnDelaySeconds" />
+                        <small class="text-muted-custom">真人上线后延迟多久刷新绑定假人</small>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">每人匹配假人数</label>
+                        <input class="form-control" type="number" name="botsPerPlayer" min="0" max="20" value="@Model.Config.BotsPerPlayer" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">等级浮动 ±</label>
+                        <input class="form-control" type="number" name="levelRange" min="0" max="30" value="@Model.Config.LevelRange" />
+                        <small class="text-muted-custom">绑定假人等级=真人等级 ± 该值</small>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">绑定假人最低等级</label>
+                        <input class="form-control" type="number" name="boundMinLevel" min="1" max="200" value="@Model.Config.BoundMinLevel" />
+                        <small class="text-muted-custom">2.2.3：真人等级过低时按此等级上线，再按本图刷怪中位等级兜底，避免 1 级假人打不了怪</small>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">反击时间窗（秒）</label>
+                        <input class="form-control" type="number" name="retaliationWindowSeconds" min="1" max="300" value="@Model.Config.RetaliationWindowSeconds" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-compass"></i> 2.2.1：跟随 / PK / 抢怪 / 技能满级</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">活动/回防半径（格）</label>
+                        <input class="form-control" type="number" name="followRadius" min="1" max="200" step="1" value="@Model.Config.FollowRadius" />
+                        <small class="text-muted-custom">1~200 格（默认 200，超出即回防）；半径内自由巡猎，超出才回防传送，填 201 钳到 200</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">主动 PK 黄名/红名</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="aggroRedYellow" value="true" id="botAggroRY" @(Model.Config.AggroRedYellow ? "checked" : "") />
+                            <label class="form-check-label" for="botAggroRY">只主动攻击黄/红名；白名不主动打</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">抢白名玩家的怪</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="contestWhiteMonsters" value="true" id="botContest" @(Model.Config.ContestWhiteMonsters ? "checked" : "") />
+                            <label class="form-check-label" for="botContest">抢白名正在打/身边的怪，不攻击白名本人</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">习得技能直接满级</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="maxSkillLevelOnLearn" value="true" id="botMaxSkill" @(Model.Config.MaxSkillLevelOnLearn ? "checked" : "") />
+                            <label class="form-check-label" for="botMaxSkill">新学技能直接给服务端技能上限等级</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-map"></i> 2.2.2：自动传送练级 / 拾取归属保护</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">按等级自动传送</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="autoTravelByLevel" value="true" id="botAutoTravel" @(Model.Config.AutoTravelByLevel ? "checked" : "") />
+                            <label class="form-check-label" for="botAutoTravel">基础假人闲置时传到适配等级练级图</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">基础假人闲置换图（秒）</label>
+                        <input class="form-control" type="number" name="travelIdleSeconds" min="5" max="600" value="@Model.Config.TravelIdleSeconds" />
+                        <small class="text-muted-custom">当前图连续多久没打到怪才换图</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">绑定假人离开真人（秒）</label>
+                        <input class="form-control" type="number" name="travelReturnIdleSeconds" min="5" max="600" value="@Model.Config.TravelReturnIdleSeconds" />
+                        <small class="text-muted-custom">真人身边多久无目标才外传</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">选图等级偏差 ±</label>
+                        <input class="form-control" type="number" name="travelLevelRange" min="0" max="20" value="@Model.Config.TravelLevelRange" />
+                        <small class="text-muted-custom">怪等级相对自身等级允许的偏差</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">跳过掉落归属保护</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="ignoreLootProtection" value="true" id="botIgnoreProt" @(Model.Config.IgnoreLootProtection ? "checked" : "") />
+                            <label class="form-check-label" for="botIgnoreProt">开启后假人可捡他人锁定掉落；真人之间保护不变</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">假人跑步</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="runEnabled" value="true" id="botRunEnabled" @(Model.Config.RunEnabled ? "checked" : "") />
+                            <label class="form-check-label" for="botRunEnabled">关闭后全程步行（1 格）</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">仅追击/赶路时跑</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="runChaseOnly" value="true" id="botRunChaseOnly" @(Model.Config.RunChaseOnly ? "checked" : "") />
+                            <label class="form-check-label" for="botRunChaseOnly">开启后拾取/贴近真人步行；巡逻是否跑由上一项单独控制</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">巡逻/游走也跑</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="runWander" value="true" id="botRunWander" @(Model.Config.RunWander ? "checked" : "") />
+                            <label class="form-check-label" for="botRunWander">2.2.3：开启后闲逛/巡逻也跑 2 格，不再只走路</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">初始装备稀有率（%）</label>
+                        <input class="form-control" type="number" name="initialRareRate" min="0" max="100" step="1" value="@Model.Config.InitialRareRate" />
+                        <small class="text-muted-custom">0~100：优秀/精英各按该百分比独立判定；0=全普通，仅对新建/重置装备生效</small>
+                    </div>
+                </div>
+                <div class="row g-3 mt-0">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="botWeaponForgeEnabled" value="true" id="botForge" @(Model.Config.BotWeaponForgeEnabled ? "checked" : "") />
+                            <label class="form-check-label" for="botForge">假人武器成长满后自动精炼</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">强制成功率（%，0=只攒不锻；默认 71=Standard 档）</label>
+                        <input class="form-control" type="number" name="botWeaponForgeSuccessRate" min="0" max="100" value="@Model.Config.BotWeaponForgeSuccessRate" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">精炼品质档</label>
+                        <select class="form-select" name="botWeaponForgeQuality">
+                            @foreach (var q in new[] { "Rush", "Quick", "Standard", "Careful", "Precise" })
+                            {
+                                if (Model.Config.BotWeaponForgeQuality == q)
+                                {
+                                    <option value="@q" selected>@q</option>
+                                }
+                                else
+                                {
+                                    <option value="@q">@q</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="keepWizardShield" value="true" id="keepShield" @(Model.Config.KeepWizardShield ? "checked" : "") />
+                            <label class="form-check-label" for="keepShield">法师常驻魔法盾</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-3 mt-0">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="keepTaoistAura" value="true" id="keepAura" @(Model.Config.KeepTaoistAura ? "checked" : "") />
+                            <label class="form-check-label" for="keepAura">道士常驻阴阳法环</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">buff 续期阈值（秒）</label>
+                        <input class="form-control" type="number" name="buffRenewThresholdSeconds" min="0" max="120" value="@Model.Config.BuffRenewThresholdSeconds" />
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="vengeanceEnabled" value="true" id="vgEnabled" @(Model.Config.VengeanceEnabled ? "checked" : "") />
+                            <label class="form-check-label" for="vgEnabled">真人死战模式</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">死战超时（秒）</label>
+                        <input class="form-control" type="number" name="vengeanceSeconds" min="10" max="3600" value="@Model.Config.VengeanceSeconds" />
+                    </div>
+                </div>
+                <div class="row g-3 mt-0">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="vengeanceChaseBeyondRadius" value="true" id="vgChase" @(Model.Config.VengeanceChaseBeyondRadius ? "checked" : "") />
+                            <label class="form-check-label" for="vgChase">允许死战追出活动半径</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">基础假人放出间隔（秒，0=一次性全放）</label>
+                        <input class="form-control" type="number" name="baseBotSpawnIntervalSeconds" min="0" max="60" value="@Model.Config.BaseBotSpawnIntervalSeconds" />
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="baseBotSpawnRandomOrder" value="true" id="spawnRandom" @(Model.Config.BaseBotSpawnRandomOrder ? "checked" : "") />
+                            <label class="form-check-label" for="spawnRandom">启动顺序随机（仅打乱一次）</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mb-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> 保存并重建</button>
+        </div>
+    </form>
+
+    <div class="d-flex gap-2 mb-4">
+        <button type="button" id="rebuildBtn" class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> 按当前配置全部重上</button>
+    </div>
+
+    @if (Model.TestMode)
+    {
+        <div class="card mb-4 border-warning">
+            <div class="card-header text-warning"><i class="bi bi-flask"></i> 测试模式（ZIRCON_BOTTEST=1，生产关闭）</div>
+            <div class="card-body d-flex gap-2 align-items-center flex-wrap">
+                <form id="testEnterForm" class="d-flex gap-2 align-items-center">
+                    <label class="form-label mb-0">模拟真人等级</label>
+                    <input class="form-control" type="number" name="level" min="1" max="106" value="30" style="max-width: 110px;" />
+                    <button type="submit" class="btn btn-outline-warning"><i class="bi bi-person-plus"></i> 模拟真人上线</button>
+                </form>
+                <button type="button" id="testLeaveBtn" class="btn btn-outline-secondary"><i class="bi bi-person-dash"></i> 模拟真人下线</button>
+                <form id="testMaxForm" class="d-flex gap-2 align-items-center">
+                    <label class="form-label mb-0">假人名</label>
+                    <input class="form-control" type="text" name="name" placeholder="如 刀锋依旧" style="max-width: 130px;" />
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-arrow-up-circle"></i> 拉满级测转生</button>
+                </form>
+                <small class="text-muted-custom">仅用于验证动态匹配/绑定/带走逻辑，不改动正常玩家登录流程。</small>
+            </div>
+        </div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header"><i class="bi bi-plus-square"></i> 批量新增 / 批量操作（2.2.2 J/K）</div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label small mb-1">数量模式</label>
+                    <select class="form-select form-select-sm" id="batchMode">
+                        <option value="fixed">指定数量</option>
+                        <option value="random">随机 min~max</option>
+                    </select>
+                </div>
+                <div class="col-auto" id="fixedCol">
+                    <label class="form-label small mb-1">数量</label>
+                    <input type="number" class="form-control form-control-sm" id="fixedCount" min="1" max="30" value="5" />
+                </div>
+                <div class="col-auto d-none" id="randomCol">
+                    <label class="form-label small mb-1">最小 / 最大</label>
+                    <div class="d-flex gap-1">
+                        <input type="number" class="form-control form-control-sm" id="minCount" min="1" max="30" value="3" />
+                        <input type="number" class="form-control form-control-sm" id="maxCount" min="1" max="30" value="7" />
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-1">职业</label>
+                    <select class="form-select form-select-sm" id="classMode">
+                        <option value="Random">随机混合</option>
+                        <option value="Warrior">战士</option>
+                        <option value="Wizard">法师</option>
+                        <option value="Taoist">道士</option>
+                        <option value="Assassin">刺客</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-1">等级基准</label>
+                    <select class="form-select form-select-sm" id="levelMode">
+                        <option value="fixed">固定等级</option>
+                        <option value="human">随最高在线真人 ± 区间</option>
+                    </select>
+                </div>
+                <div class="col-auto" id="fixedLevelCol">
+                    <label class="form-label small mb-1">等级</label>
+                    <input type="number" class="form-control form-control-sm" id="fixedLevel" min="1" max="200" value="35" />
+                </div>
+                <div class="col-auto d-none" id="humanLevelCol">
+                    <label class="form-label small mb-1">无真人时基准 / 区间</label>
+                    <div class="d-flex gap-1">
+                        <input type="number" class="form-control form-control-sm" id="levelCenter" min="1" max="200" value="35" />
+                        <input type="number" class="form-control form-control-sm" id="levelRange" min="0" max="30" value="3" />
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-1">地图（留空自动）</label>
+                    <input type="text" class="form-control form-control-sm" id="batchMap" placeholder="自动" />
+                </div>
+                <div class="col-auto">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnBatchAdd"><i class="bi bi-plus-lg"></i> 批量新增</button>
+                </div>
+                <div class="col-auto text-muted-custom small">容量：<span id="batchCurrent">@Model.Bots.Count</span> / @Model.Config.MaxBotCount</div>
+            </div>
+            <hr />
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <label class="form-check-label small"><input type="checkbox" id="selectAll" /> 全选</label>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnBatchOffline"><i class="bi bi-box-arrow-right"></i> 批量下线</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btnBatchDelete"><i class="bi bi-trash"></i> 批量删除</button>
+                <button type="button" class="btn btn-outline-success btn-sm" id="btnForceSave"><i class="bi bi-cloud-arrow-down"></i> 立即保存全部假人数据</button>
+                <span class="text-muted-custom small">删除仅放行 bot 内部账号，绝不误删真人；新增即落库，重启后仍在。</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><i class="bi bi-people"></i> 假人列表（<span id="totalCount">@Model.Bots.Count</span>）</div>
+        <div class="card-body p-0">
+            @if (Model.Bots.Count == 0)
+            {
+                <div class="p-3 text-muted-custom">当前没有假人。勾上“启用假人”，填好数量点“保存并重建”即可。</div>
+            }
+            else
+            {
+                <div class="table-responsive-wrapper">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th style="width:32px"></th>
+                                <th>名字</th>
+                                <th>职业</th>
+                                <th>等级</th>
+                                <th>转生</th>
+                                <th>战力</th>
+                                <th>地图</th>
+                                <th>目标地图</th>
+                                <th>上次传送</th>
+                                <th>今日拾取</th>
+                                <th>距锚点(格)</th>
+                                <th>卡住次数</th>
+                                <th>最近脱困</th>
+                                <th>状态</th>
+                                <th>归属</th>
+                                <th>技能</th>
+                                <th>平砍</th>
+                                <th>装备</th>
+                                <th>死亡</th>
+                                <th>目标</th>
+                                <th>武器</th>
+                                <th>成长值</th>
+                                <th>精炼</th>
+                                <th>最近锻造</th>
+                                <th>攻击技能</th>
+                                <th>Buff</th>
+                                <th>模式</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="botTbody">
+                            @foreach (var b in Model.Bots)
+                            {
+                                <tr data-name="@b.Name">
+                                    <td><input type="checkbox" class="rowCheck" value="@b.Name" /></td>
+                                    <td>
+                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-bold" data-handler="GearPanel" data-name="@b.Name">@b.Name</button>
+                                        @if (!b.Online)
+                                        {
+                                            <span class="badge bg-secondary">离线</span>
+                                        }
+                                    </td>
+                                    <td data-cell="class">@b.Class</td>
+                                    <td data-cell="level">@b.Level</td>
+                                    <td data-cell="rebirth">@b.Rebirth</td>
+                                    <td data-cell="power">@b.Power</td>
+                                    <td data-cell="map">@(string.IsNullOrEmpty(b.Map) ? "-" : b.Map)</td>
+                                    <td data-cell="targetMap">@(string.IsNullOrEmpty(b.TargetMap) ? "-" : b.TargetMap)</td>
+                                    <td data-cell="lastTravel">@(string.IsNullOrEmpty(b.LastTravelTime) ? "-" : b.LastTravelTime)</td>
+                                    <td data-cell="lootToday">@b.LootToday</td>
+                                    <td data-cell="distToAnchor">@(b.DistToAnchor < 0 ? "-" : b.DistToAnchor)</td>
+                                    <td data-cell="stuck">@b.StuckCount</td>
+                                    <td data-cell="escape">@(string.IsNullOrEmpty(b.LastEscapeTime) ? "-" : b.LastEscapeTime)</td>
+                                    <td data-cell="state">@b.State</td>
+                                    <td data-cell="owner">@(string.IsNullOrEmpty(b.Owner) ? "基础" : b.Owner)</td>
+                                    <td data-cell="skill">@b.SkillCasts</td>
+                                    <td data-cell="normal">@b.NormalAttacks</td>
+                                    <td data-cell="equip">@b.EquipmentCount</td>
+                                    <td data-cell="death">@b.DeathCount@(string.IsNullOrEmpty(b.LastDeathTime) ? "" : "<br><small class='text-muted-custom'>" + b.LastDeathTime + "</small>")</td>
+                                    <td data-cell="target">@b.TargetType</td>
+                                    <td data-cell="weapon">@(string.IsNullOrEmpty(b.WeaponName) ? "-" : b.WeaponName)</td>
+                                    <td data-cell="growth">@b.WeaponGrowth</td>
+                                    <td data-cell="refine">@b.WeaponRefine</td>
+                                    <td data-cell="lastForge">@(string.IsNullOrEmpty(b.LastForge) ? "-" : b.LastForge)</td>
+                                    <td data-cell="attackSkill">@(string.IsNullOrEmpty(b.AttackSkill) ? "-" : b.AttackSkill)</td>
+                                    <td data-cell="buff">@b.BuffText</td>
+                                    <td data-cell="mode">@b.ModeText</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" data-handler="GearPanel" data-name="@b.Name"><i class="bi bi-shirt"></i> 装备</button>
+                                            @if (b.Online)
+                                            {
+                                                <button type="button" class="btn btn-outline-secondary btn-sm" data-handler="GoOffline" data-name="@b.Name"><i class="bi bi-box-arrow-right"></i> 下线</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-outline-success btn-sm" data-handler="GoOnline" data-name="@b.Name"><i class="bi bi-box-arrow-in-right"></i> 上线</button>
+                                            }
+                                            <button type="button" class="btn btn-outline-danger btn-sm" data-handler="DeleteBot" data-name="@b.Name"><i class="bi bi-trash"></i> 删除</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* 装备面板 Modal（前端 fetch JSON 后渲染，不整页刷新） *@
+<div class="modal fade" id="gearModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-shirt me-2"></i><span id="gearTitle">装备面板</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="gearBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2.2.2 #22 技能分类只读表 -->
+<div class="card mb-3">
+    <div class="card-header">
+        <a class="text-decoration-none" data-bs-toggle="collapse" href="#skillCategoryPanel">
+            <i class="bi bi-diagram-3"></i> 技能分类表（只读 · 攻击只取攻击型）
+        </a>
+    </div>
+    <div class="collapse" id="skillCategoryPanel">
+        <div class="card-body">
+            <p class="small text-muted mb-2">规则：攻击出手只从「攻击型」按等级档选最高档；增益型（治疗/护盾/召唤/位移/控制）走独立 buff 维护通道，不占攻击 CD；被动/常驻类（含护身冰环——用户口中“护身冰盾”，ID 239）战斗中不主动施放。</p>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>ID</th><th>技能</th><th>类型</th><th>伤害基数</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.CategoryRows)
+                {
+                    var badge = r.Category == "攻击型" ? "text-success" : r.Category == "被动型" ? "text-muted" : "text-primary";
+                    <tr><td>@r.Id</td><td>@r.Name</td><td class="@badge">@r.Category</td><td>@r.MinPower~@r.MaxPower</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function showAlert(message, type) {
+        var box = document.getElementById('pageAlert');
+        if (!box) return;
+        box.innerHTML = '<div class="alert alert-' + (type || 'info') + ' alert-dismissible fade show" role="alert">' +
+            esc(message) + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+    }
+
+    function post(handler, data) {
+        var fd = new FormData();
+        Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch('?handler=' + handler, {
+            method: 'POST',
+            body: fd,
+            headers: {
+                'RequestVerificationToken': token,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        }).then(function (r) { return r.json(); });
+    }
+
+    // ---------- 行渲染 ----------
+    function rowHtml(row) {
+        var onlineBadge = row.online ? '' : ' <span class="badge bg-secondary">离线</span>';
+        var deathCell = row.deathCount + (row.lastDeathTime ? '<br><small class="text-muted-custom">' + esc(row.lastDeathTime) + '</small>' : '');
+        var actionBtns = '<div class="btn-group btn-group-sm">' +
+            '<button type="button" class="btn btn-outline-primary btn-sm" data-handler="GearPanel" data-name="' + esc(row.name) + '"><i class="bi bi-shirt"></i> 装备</button>' +
+            (row.online
+                ? '<button type="button" class="btn btn-outline-secondary btn-sm" data-handler="GoOffline" data-name="' + esc(row.name) + '"><i class="bi bi-box-arrow-right"></i> 下线</button>'
+                : '<button type="button" class="btn btn-outline-success btn-sm" data-handler="GoOnline" data-name="' + esc(row.name) + '"><i class="bi bi-box-arrow-in-right"></i> 上线</button>') +
+            '<button type="button" class="btn btn-outline-danger btn-sm" data-handler="DeleteBot" data-name="' + esc(row.name) + '"><i class="bi bi-trash"></i> 删除</button>' +
+            '</div>';
+        return '<td><input type="checkbox" class="rowCheck" value="' + esc(row.name) + '" /></td>' +
+            '<td><button type="button" class="btn btn-link p-0 text-decoration-none fw-bold" data-handler="GearPanel" data-name="' + esc(row.name) + '">' + esc(row.name) + '</button>' + onlineBadge + '</td>' +
+            '<td data-cell="class">' + esc(row['class']) + '</td>' +
+            '<td data-cell="level">' + row.level + '</td>' +
+            '<td data-cell="rebirth">' + row.rebirth + '</td>' +
+            '<td data-cell="power">' + row.power + '</td>' +
+            '<td data-cell="map">' + esc(row.map || '-') + '</td>' +
+            '<td data-cell="targetMap">' + esc(row.targetMap || '-') + '</td>' +
+            '<td data-cell="lastTravel">' + esc(row.lastTravelTime || '-') + '</td>' +
+            '<td data-cell="lootToday">' + row.lootToday + '</td>' +
+            '<td data-cell="distToAnchor">' + (row.distToAnchor < 0 ? '-' : row.distToAnchor) + '</td>' +
+            '<td data-cell="stuck">' + (row.stuckCount || 0) + '</td>' +
+            '<td data-cell="escape">' + esc(row.lastEscapeTime || '-') + '</td>' +
+            '<td data-cell="state">' + esc(row.state) + '</td>' +
+            '<td data-cell="owner">' + esc(row.owner || '基础') + '</td>' +
+            '<td data-cell="skill">' + row.skillCasts + '</td>' +
+            '<td data-cell="normal">' + row.normalAttacks + '</td>' +
+            '<td data-cell="equip">' + row.equipmentCount + '</td>' +
+            '<td data-cell="death">' + deathCell + '</td>' +
+            '<td data-cell="target">' + esc(row.targetType) + '</td>' +
+            '<td data-cell="weapon">' + esc(row.weaponName || '-') + '</td>' +
+            '<td data-cell="growth">' + esc(row.weaponGrowth || '') + '</td>' +
+            '<td data-cell="refine">' + esc(row.weaponRefine || '') + '</td>' +
+            '<td data-cell="lastForge">' + esc(row.lastForge || '-') + '</td>' +
+            '<td data-cell="attackSkill">' + esc(row.attackSkill || '-') + '</td>' +
+            '<td data-cell="buff">' + esc(row.buffText || '无') + '</td>' +
+            '<td data-cell="mode">' + esc(row.modeText || '巡猎') + '</td>' +
+            '<td>' + actionBtns + '</td>';
+    }
+
+    function updateRow(row) {
+        var tr = document.querySelector('#botTbody tr[data-name="' + CSS.escape(row.name) + '"]');
+        if (tr) tr.innerHTML = rowHtml(row);
+    }
+
+    function refreshCounts(online, total) {
+        if (online != null) document.getElementById('onlineCount').innerHTML = online + ' <span class="fs-6 text-muted-custom">/ ' + (total != null ? total : document.getElementById('totalCount').textContent) + '</span>';
+        if (total != null) document.getElementById('totalCount').textContent = total;
+    }
+
+    // ---------- 装备面板渲染 ----------
+    function renderPanel(panel) {
+        document.getElementById('gearTitle').textContent = panel.name + ' 的装备面板';
+        var html = '';
+        html += '<div class="row g-2 mb-3 small">' +
+            '<div class="col-md-3">职业：' + esc(panel['class']) + '</div>' +
+            '<div class="col-md-3">等级：' + panel.level + '（转生 ' + panel.rebirth + '）</div>' +
+            '<div class="col-md-3">战力：' + panel.power + '</div>' +
+            '<div class="col-md-3">地图：' + esc(panel.map || '-') + '</div>' +
+            '<div class="col-md-6">账号：' + esc(panel.email) + '</div>' +
+            '<div class="col-md-3">状态：' + esc(panel.state) + '</div>' +
+            (panel.isBound ? '<div class="col-md-3">归属：' + esc(panel.ownerKey) + '</div>' : '') +
+            '</div>';
+
+        if (!panel.online) html += '<div class="alert alert-warning mb-3">该假人当前离线，装备为数据库快照，换装/脱下操作需假人在线时进行。</div>';
+
+        html += '<h6 class="text-primary"><i class="bi bi-chevron-double-right"></i> 穿戴槽位</h6>';
+        html += '<table class="table table-sm mb-3"><thead><tr><th>槽位</th><th>装备</th><th>主要属性</th><th>要求</th><th>操作</th></tr></thead><tbody>';
+        panel.slots.forEach(function (slot) {
+            html += '<tr><td class="gear-slot-name">' + esc(slot.slotName) + '</td>' +
+                '<td>' + (slot.equipped ? esc(slot.itemName) : '<span class="gear-empty">空</span>') + '</td>' +
+                '<td class="gear-stats">' + esc(slot.statsText) + '</td>' +
+                '<td class="gear-req">' + esc(slot.reqText) + '</td><td>';
+            if (panel.online && slot.equipped) {
+                html += '<button type="button" class="btn btn-outline-secondary btn-sm" data-panel-handler="TakeOff" data-name="' + esc(panel.name) + '" data-slot="' + slot.slot + '">脱下</button>';
+            }
+            html += '</td></tr>';
+        });
+        html += '</tbody></table>';
+
+        if (panel.bag.length > 0) {
+            html += '<h6 class="text-primary"><i class="bi bi-chevron-double-right"></i> 背包（可穿上）</h6>';
+            html += '<table class="table table-sm mb-3"><thead><tr><th>格子</th><th>装备</th><th>主要属性</th><th>要求</th><th>操作</th></tr></thead><tbody>';
+            panel.bag.forEach(function (bag) {
+                html += '<tr><td class="gear-slot-name">#' + bag.bagIndex + '</td>' +
+                    '<td>' + esc(bag.itemName) + '</td>' +
+                    '<td class="gear-stats">' + esc(bag.statsText) + '</td>' +
+                    '<td class="gear-req">' + esc(bag.reqText) + '</td><td>';
+                if (panel.online) {
+                    html += '<button type="button" class="btn btn-outline-primary btn-sm" data-panel-handler="WearFromBag" data-name="' + esc(panel.name) + '" data-slot="' + bag.slot + '" data-bagindex="' + bag.bagIndex + '">穿上</button>';
+                }
+                html += '</td></tr>';
+            });
+            html += '</tbody></table>';
+        }
+
+        if (panel.online) {
+            html += '<h6 class="text-primary"><i class="bi bi-chevron-double-right"></i> 同槽位候选（按职业/等级/负重筛过）</h6>';
+            Object.keys(panel.candidates || {}).forEach(function (slotKey) {
+                var candidates = panel.candidates[slotKey];
+                if (!candidates || candidates.length === 0) return;
+                var slotName = (panel.slots.find(function (s) { return String(s.slot) === slotKey; }) || {}).slotName || '';
+                var options = candidates.map(function (c, i) {
+                    return '<option value="' + i + '">' + esc(c.itemName + '（' + c.statsText + ' ' + c.reqText + '）') + '</option>';
+                }).join('');
+                html += '<div class="row g-2 align-items-center mb-2">' +
+                    '<div class="col-md-3 gear-slot-name">' + esc(slotName) + '</div>' +
+                    '<div class="col-md-6"><select class="form-select form-select-sm" id="cand_' + slotKey + '">' + options + '</select></div>' +
+                    '<div class="col-md-3"><button type="button" class="btn btn-outline-primary btn-sm" data-panel-handler="EquipCandidate" data-name="' + esc(panel.name) + '" data-slot="' + slotKey + '">配发</button></div>' +
+                    '</div>';
+            });
+        }
+
+        document.getElementById('gearBody').innerHTML = html;
+    }
+
+    var gearModalEl = document.getElementById('gearModal');
+    var gearModal = null;
+    // 懒加载：本页内联脚本先于布局末尾的 bootstrap.bundle 执行，初始化时 bootstrap 全局可能尚未就绪，
+    // 首次打开面板时再构造 Modal 实例，避免 ReferenceError 中断整段脚本。
+    function getGearModal() {
+        if (gearModal) return gearModal;
+        if (typeof bootstrap !== 'undefined' && gearModalEl) gearModal = new bootstrap.Modal(gearModalEl);
+        return gearModal;
+    }
+
+    function openPanel(name) {
+        post('GearPanel', { name: name }).then(function (res) {
+            if (!res.success) { showAlert(res.message || '打开装备面板失败', 'danger'); return; }
+            renderPanel(res.panel);
+            var m = getGearModal();
+            if (m) m.show();
+        }).catch(function (e) { showAlert('网络请求失败：' + e.message, 'danger'); });
+    }
+
+    // 弹窗开关：锁定 body 滚动，关闭后恢复（不改动滚动位置）
+    if (gearModalEl) {
+        gearModalEl.addEventListener('show.bs.modal', function () { document.body.style.overflow = 'hidden'; });
+        gearModalEl.addEventListener('hidden.bs.modal', function () { document.body.style.overflow = ''; });
+    }
+
+    // ---------- 事件委托：列表行操作 ----------
+    document.getElementById('botTbody').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-handler]');
+        if (!btn) return;
+        var handler = btn.dataset.handler;
+        var name = btn.dataset.name;
+
+        if (handler === 'GearPanel') { openPanel(name); return; }
+
+        if (handler === 'DeleteBot') {
+            if (!confirm('彻底删除假人【' + name + '】？其账号、角色、装备与绑定记录将一并移除，此操作不可恢复。真人数据不会被删除。')) return;
+        }
+
+        post(handler, { name: name }).then(function (res) {
+            showAlert(res.message || (res.success ? '操作成功' : '操作失败'), res.success ? 'success' : 'danger');
+            if (!res.success) return;
+            if (handler === 'DeleteBot') {
+                var tr = document.querySelector('#botTbody tr[data-name="' + CSS.escape(name) + '"]');
+                if (tr) tr.remove();
+            } else if (res.row) {
+                updateRow(res.row);
+            }
+        }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+
+    // ---------- 事件委托：弹窗内换装操作 ----------
+    document.getElementById('gearBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-panel-handler]');
+        if (!btn) return;
+        var handler = btn.dataset.panelHandler;
+        var payload = { name: btn.dataset.name, slot: btn.dataset.slot };
+        if (handler === 'WearFromBag') payload.bagIndex = btn.dataset.bagindex;
+        if (handler === 'EquipCandidate') {
+            var sel = document.getElementById('cand_' + btn.dataset.slot);
+            payload.candidateIndex = sel ? sel.value : 0;
+        }
+        post(handler, payload).then(function (res) {
+            showAlert(res.message || (res.success ? '操作成功' : '操作失败'), res.success ? 'success' : 'danger');
+            if (res.success && res.panel) renderPanel(res.panel);
+        }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+
+    // ---------- 配置保存（局部刷新，不跳页） ----------
+    document.getElementById('configForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(this);
+        fetch('?handler=Save', {
+            method: 'POST', body: fd,
+            headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            showAlert(res.message || (res.success ? '已保存' : '保存失败'), res.success ? 'success' : 'danger');
+            if (res.success) refreshCounts(res.onlineCount, res.total);
+        }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+
+    // ---------- 重建 ----------
+    var rebuildBtn = document.getElementById('rebuildBtn');
+    if (rebuildBtn) rebuildBtn.addEventListener('click', function () {
+        post('Rebuild', {}).then(function (res) {
+            showAlert(res.message || (res.success ? '已重建' : '重建失败'), res.success ? 'success' : 'danger');
+            if (res.success) { refreshCounts(res.onlineCount, res.total); if (res.rows) reloadTable(res.rows); }
+        }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+
+    // ---------- 测试模式 ----------
+    var testEnter = document.getElementById('testEnterForm');
+    if (testEnter) testEnter.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(this);
+        fetch('?handler=TestEnterHuman', { method: 'POST', body: fd, headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (res) {
+                showAlert(res.message, res.success ? 'success' : 'danger');
+                if (res.success) { refreshCounts(res.onlineCount, res.total); if (res.rows) reloadTable(res.rows); }
+            }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+    var testLeave = document.getElementById('testLeaveBtn');
+    if (testLeave) testLeave.addEventListener('click', function () {
+        post('TestLeaveHuman', {}).then(function (res) {
+            showAlert(res.message, res.success ? 'success' : 'danger');
+            if (res.success) { refreshCounts(res.onlineCount, res.total); if (res.rows) reloadTable(res.rows); }
+        }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+    var testMax = document.getElementById('testMaxForm');
+    if (testMax) testMax.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(this);
+        fetch('?handler=TestMaxLevel', { method: 'POST', body: fd, headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (res) {
+                showAlert(res.message, res.success ? 'success' : 'danger');
+                if (res.success && res.panel) renderPanel(res.panel);
+            }).catch(function (err) { showAlert('网络请求失败：' + err.message, 'danger'); });
+    });
+
+    // ---------- 2.2.2 J/K 批量新增 / 批量操作 / 强制保存 ----------
+    function selectedNames() {
+        return Array.prototype.map.call(document.querySelectorAll('.rowCheck:checked'), function (c) { return c.value; });
+    }
+
+    function syncBatchCols() {
+        var mode = document.getElementById('batchMode').value;
+        document.getElementById('fixedCol').classList.toggle('d-none', mode !== 'fixed');
+        document.getElementById('randomCol').classList.toggle('d-none', mode !== 'random');
+        var lmode = document.getElementById('levelMode').value;
+        document.getElementById('fixedLevelCol').classList.toggle('d-none', lmode !== 'fixed');
+        document.getElementById('humanLevelCol').classList.toggle('d-none', lmode !== 'human');
+    }
+    var batchModeSel = document.getElementById('batchMode');
+    var levelModeSel = document.getElementById('levelMode');
+    if (batchModeSel) batchModeSel.addEventListener('change', syncBatchCols);
+    if (levelModeSel) levelModeSel.addEventListener('change', syncBatchCols);
+    syncBatchCols();
+
+    var selectAll = document.getElementById('selectAll');
+    if (selectAll) selectAll.addEventListener('change', function () {
+        document.querySelectorAll('.rowCheck').forEach(function (c) { c.checked = selectAll.checked; });
+    });
+
+    var btnBatchAdd = document.getElementById('btnBatchAdd');
+    if (btnBatchAdd) btnBatchAdd.addEventListener('click', function () {
+        var mode = document.getElementById('batchMode').value;
+        var levelMode = document.getElementById('levelMode').value;
+        var data = {
+            randomCount: mode === 'random',
+            fixedCount: parseInt(document.getElementById('fixedCount').value || '1', 10),
+            minCount: parseInt(document.getElementById('minCount').value || '1', 10),
+            maxCount: parseInt(document.getElementById('maxCount').value || '1', 10),
+            classMode: document.getElementById('classMode').value,
+            levelByHuman: levelMode === 'human',
+            fixedLevel: parseInt(document.getElementById('fixedLevel').value || '35', 10),
+            levelCenter: parseInt(document.getElementById('levelCenter').value || '35', 10),
+            levelRange: parseInt(document.getElementById('levelRange').value || '3', 10),
+            mapName: document.getElementById('batchMap').value.trim()
+        };
+        post('BatchAdd', data).then(function (res) {
+            showAlert(res.message || (res.success ? '已提交' : '失败'), res.success ? 'success' : 'danger');
+            if (res.rows) reloadTable(res.rows);
+            if (res.total != null) { refreshCounts(res.onlineCount, res.total); document.getElementById('batchCurrent').textContent = res.total; }
+        }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+    });
+
+    var btnBatchOffline = document.getElementById('btnBatchOffline');
+    if (btnBatchOffline) btnBatchOffline.addEventListener('click', function () {
+        var names = selectedNames();
+        if (names.length === 0) { showAlert('请先勾选要下线的假人', 'warning'); return; }
+        if (!confirm('确定要批量下线选中的 ' + names.length + ' 个假人吗？记录与装备保留。')) return;
+        post('BatchOffline', { names: names }).then(function (res) {
+            showAlert(res.message, res.success ? 'success' : 'danger');
+            if (res.rows) reloadTable(res.rows);
+        }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+    });
+
+    var btnBatchDelete = document.getElementById('btnBatchDelete');
+    if (btnBatchDelete) btnBatchDelete.addEventListener('click', function () {
+        var names = selectedNames();
+        if (names.length === 0) { showAlert('请先勾选要删除的假人', 'warning'); return; }
+        if (!confirm('确定要彻底删除选中的 ' + names.length + ' 个假人及其账号/角色/装备记录吗？仅放行 bot 内部账号，不可恢复。')) return;
+        post('BatchDelete', { names: names }).then(function (res) {
+            showAlert(res.message, res.success ? 'success' : 'danger');
+            if (res.rows) reloadTable(res.rows);
+        }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+    });
+
+    var btnForceSave = document.getElementById('btnForceSave');
+    if (btnForceSave) btnForceSave.addEventListener('click', function () {
+        post('ForceSave', {}).then(function (res) {
+            showAlert(res.message, res.success ? 'success' : 'danger');
+        }).catch(function (err) { showAlert('请求失败：' + err, 'danger'); });
+    });
+
+    function reloadTable(rows) {
+        var tbody = document.getElementById('botTbody');
+        if (!tbody) return;
+        tbody.innerHTML = rows.map(rowHtml).join('');
+    }
+
+    // 兜底：若任何分支仍触发整页 reload，保存并恢复滚动位置，视觉不跳顶
+    window.addEventListener('beforeunload', function () {
+        try { sessionStorage.setItem('botsScrollY', String(window.scrollY)); } catch (e) {}
+    });
+    window.addEventListener('load', function () {
+        try {
+            var y = parseInt(sessionStorage.getItem('botsScrollY') || '0', 10);
+            if (y > 0) requestAnimationFrame(function () { window.scrollTo(0, y); });
+            sessionStorage.removeItem('botsScrollY');
+        } catch (e) {}
+    });
+})();
+</script>

@@ -1,0 +1,306 @@
+@page
+@model QualityModel
+@using Server.Envir
+@{
+    ViewData["Title"] = "极品属性";
+    ViewData["ActivePage"] = "Quality";
+}
+
+<style>
+    /* 深色主题里 .form-select 的 background 简写把 Bootstrap 的下拉箭头盖掉了，
+       这里给本页所有下拉框补回箭头，让人一眼看出是可点的下拉。 */
+    #qpage .sel-arrow {
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23a0a8b8' d='M0 0h10L5 6z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.5rem center;
+        background-size: 10px 6px;
+        padding-right: 1.3rem;
+        cursor: pointer;
+    }
+
+    #qtable { width: auto; }
+    #qtable th, #qtable td { padding: .25rem .3rem; }
+    #qtable th { white-space: nowrap; font-size: .8rem; }
+    #qtable select, #qtable input { font-size: .8rem; }
+    #qtable select[name^="ruleType_"] { width: 96px; }
+    #qtable select[name^="ruleGroup_"] { width: 138px; }
+    #qtable select[name^="ruleStat_"] { width: 172px; }
+    #qtable tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+    .num-box {
+        width: 86px;
+        min-width: 86px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    /* 隐藏数字框的上下箭头，避免箭头遮挡数字又点不动 */
+    .num-box::-webkit-outer-spin-button,
+    .num-box::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .num-box {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+
+    #qtable .form-check-input { width: 1.15rem; height: 1.15rem; cursor: pointer; }
+    #qtable input[name^="ruleDel_"]:checked { outline: 2px solid #dc3545; outline-offset: 1px; }
+</style>
+
+<div id="qpage">
+    <div class="page-action-bar">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h4 class="mb-0">极品属性参数</h4>
+                <small class="text-muted-custom">掉落装备时随机附加的“极品”词条：概率、数值、档位全部可改，保存后立即生效</small>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert alert-@(Model.MessageType ?? "info") alert-dismissible fade show" role="alert">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="alert alert-warning">
+        <i class="bi bi-info-circle"></i>
+        <div class="small">
+            <strong>概率怎么读：</strong>“概率 1/5”表示 5 件里约有 1 件命中这条词条，<strong>分母越大越稀有</strong>；填 0 或负数=这条关闭（与取消勾选“启用”等效）。<br />
+            <strong>数值：</strong>命中先加“数值”，如果又命中“追加1概率”，就再按“追加1值”加一次；再命中“追加2概率”，按“追加2值”再加一次（原版就是这种三段式）。<br />
+            <strong>总概率：</strong>下面“极品总概率分母”是“一件装备到底带不带极品词条”，原版是 1/15；品质不是普通的装备，分母会再乘“稀有倍数”（原版 2，所以蓝紫装更稀有）。<br />
+            <strong>保存位置：</strong><code>datas/QualityRules.json</code>；每次保存都会先把旧文件按时间备份成 <code>QualityRules 年-月-日 时-分-秒.json.bak</code>。<br />
+            改完<strong>不用重启服务器</strong>，下一件掉落的装备就按新参数算。
+        </div>
+    </div>
+
+    <form method="post" asp-page-handler="SaveAll">
+        <input type="hidden" name="rowCount" value="@Model.Config.Rules.Count" />
+
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-sliders"></i> 全局参数</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">极品总概率分母（1/N）</label>
+                        <input type="number" step="1" inputmode="numeric" class="form-control num-box" style="width:100%;" name="chanceDenominator" min="1" value="@Model.Config.ChanceDenominator" />
+                        <div class="text-muted-custom small">原版 15。想更常见就改小（如 8），想更稀有就改大（如 30）。</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">稀有品质倍数</label>
+                        <input type="number" step="1" inputmode="numeric" class="form-control num-box" style="width:100%;" name="rarityMultiplier" min="1" value="@Model.Config.RarityMultiplier" />
+                        <div class="text-muted-custom small">非普通品质的装备，分母 × 这个数。原版 2。</div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-save"></i> 保存并生效
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-check"></i> 极品词条规则（共 @Model.RuleCount 条）</span>
+                <span class="text-muted-custom small">逐条按顺序判定，可多条同时命中；窗口窄时表格可左右滑动</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle" id="qtable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>序号</th>
+                                <th>装备</th>
+                                <th>分组</th>
+                                <th>属性<br /><span class="fw-normal small">(单个属性时才用)</span></th>
+                                <th>主概率 1/N</th>
+                                <th>数值</th>
+                                <th>追加1 1/N</th>
+                                <th>追加1值</th>
+                                <th>追加2 1/N</th>
+                                <th>追加2值</th>
+                                <th>启用</th>
+                                <th>删除</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Config.Rules.Count; i++)
+                            {
+                                var r = Model.Config.Rules[i];
+                                <tr>
+                                    <td class="text-muted-custom">@(i + 1)</td>
+                                    <td>
+                                        <select class="form-select form-select-sm sel-arrow" name="ruleType_@i" data-cur="@r.ItemType">
+                                            @foreach (var t in Model.ItemTypes)
+                                            {
+                                                <option value="@t.Value">@t.Name</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm sel-arrow" name="ruleGroup_@i" data-cur="@r.Group">
+                                            @foreach (var g in Model.Groups)
+                                            {
+                                                <option value="@g.Value">@g.Name</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select class="form-select form-select-sm stat-sel sel-arrow" name="ruleStat_@i" data-cur="@r.Stat"></select>
+                                        @if (r.Group != 0)
+                                        {
+                                            <div class="text-muted-custom small">@QualityModel.RuleName(r)</div>
+                                        }
+                                    </td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleChance_@i" min="0" value="@r.Chance" /></td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleValue_@i" value="@r.Value" /></td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleB1C_@i" min="0" value="@r.Bonus1Chance" /></td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleB1V_@i" value="@r.Bonus1Value" /></td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleB2C_@i" min="0" value="@r.Bonus2Chance" /></td>
+                                    <td><input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" name="ruleB2V_@i" value="@r.Bonus2Value" /></td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input m-0" name="ruleEnabled_@i" value="1" data-checked="@(r.Enabled ? "1" : "0")" title="取消勾选=这条规则停用" />
+                                    </td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input m-0" name="ruleDel_@i" value="1" title="勾选后点“保存并生效”=删掉这一行" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <div class="text-muted-custom small">改完点右边的“保存并生效”（整张表写回 json，旧文件自动按时间备份）。要删某行，就勾它最后一列的方框再保存。</div>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-cloud-arrow-up"></i> 保存并生效
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-plus-lg"></i> 新增一条规则</div>
+        <div class="card-body">
+            <form method="post" asp-page-handler="AddRule" class="row g-2">
+                <div class="col-md-2">
+                    <label class="form-label small mb-0">装备类型</label>
+                    <select class="form-select form-select-sm sel-arrow" name="itemType">
+                        @foreach (var t in Model.ItemTypes)
+                        {
+                            <option value="@t.Value">@t.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-0">分组</label>
+                    <select class="form-select form-select-sm sel-arrow" name="group" id="addGroup">
+                        @foreach (var g in Model.Groups)
+                        {
+                            <option value="@g.Value">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-0">属性（单个属性时必选）</label>
+                    <select class="form-select form-select-sm stat-sel sel-arrow" name="stat" id="addStat"></select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">主概率 1/N</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="chance" min="1" value="5" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">数值</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="value" value="1" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">追加1 1/N</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="b1c" min="0" value="0" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">追加1值</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="b1v" value="0" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">追加2 1/N</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="b2c" min="0" value="0" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">追加2值</label>
+                    <input type="number" step="1" inputmode="numeric" class="form-control form-control-sm num-box" style="width:100%;" name="b2v" value="0" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                        <i class="bi bi-plus-lg"></i> 新增并生效
+                    </button>
+                </div>
+                <div class="col-12">
+                    <div class="text-muted-custom small">
+                        例：想给“头盔”额外加“最大魔法攻击”，就选 头盔 / 单个属性 / 最大魔法攻击(MaxMC)，概率 1/20、数值 1。
+                        分组选“魔法 MC/SC”“元素攻击(+)”这类时，属性那一列不参与计算。
+                    </div>
+                </div>
+            </form>
+
+            <hr />
+
+            <form method="post" asp-page-handler="ResetDefault" onsubmit="return confirm('把所有规则恢复成原版（1.14.5 之前的硬编码数值）？当前规则会先备份。');">
+                <button type="submit" class="btn btn-outline-warning btn-sm">
+                    <i class="bi bi-arrow-counterclockwise"></i> 恢复默认规则
+                </button>
+                <span class="text-muted-custom small ms-2">恢复后同样立即生效，旧规则文件会按时间备份。</span>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="small text-muted-custom">
+                <strong>规则生效范围：</strong>所有通过“掉落/怪物爆装/挖矿/任务奖励”等方式生成的装备（也就是原来走随机的那些）。GM 用命令直接刷的物品、商店买的成品、任务固定的奖励不走这里。<br />
+                <strong>“魔法 MC/SC”的原有逻辑：</strong>装备本身没有任何 MC/SC 时，MC 与 SC 各加一次；本身有 MC 就只加 MC；有 SC 就只加 SC——这是原版行为，保留不动。<br />
+                <strong>元素类词条：</strong>“元素攻击(+)”会在 7 种攻击元素里随机挑一个，“元素抗性(+/-)”会在 8 种抗性里随机挑一个，数值大小就是“数值/追加值”。原版会尽量挑不同元素（一件装备上不重复），这里改成独立随机，理论上可能出现同一元素一正一负互相抵消的极端情况。
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var STATS = @Html.Raw(Model.StatsJson);
+
+        // 1) 属性下拉：先把整段 option HTML 拼一次，再整体赋值 innerHTML。
+        //    原来每个 select 都 createElement + appendChild N 次，100 行规则就是几千次 DOM 操作，
+        //    主线程被占满导致打开页面/保存后鼠标卡几秒。
+        function escHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        var statOptionsHtml = STATS.map(function (s) {
+            return '<option value="' + escHtml(s.v) + '">' + escHtml(s.t) + '</option>';
+        }).join('');
+
+        document.querySelectorAll('select.stat-sel').forEach(function (sel) {
+            if (sel.options.length > 0) return;
+            sel.innerHTML = statOptionsHtml;
+        });
+
+        // 2) 所有带 data-cur 的下拉按 data-cur 回填当前值（不依赖服务端 selected 属性）
+        document.querySelectorAll('select[data-cur]').forEach(function (sel) {
+            var cur = sel.getAttribute('data-cur');
+            if (cur === null || cur === '') cur = sel.options.length ? sel.options[0].value : '';
+            sel.value = cur;
+            if (sel.selectedIndex < 0 && sel.options.length > 0) sel.selectedIndex = 0;
+        });
+
+        // 3) 启用/停用勾选框：按 data-checked 回填
+        document.querySelectorAll('input[data-checked]').forEach(function (cb) {
+            cb.checked = cb.getAttribute('data-checked') === '1';
+        });
+    })();
+</script>
